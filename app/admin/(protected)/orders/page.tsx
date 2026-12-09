@@ -7,7 +7,7 @@ import { OrdersList } from "@/components/admin/orders-list";
 import { formatInTimeZone } from "date-fns-tz";
 import { formatCurrency } from "@/lib/utils";
 import { auth } from "@/lib/auth";
-import type { AdminRole } from "@/lib/roles";
+import { canViewMoney, type AdminRole } from "@/lib/roles";
 import { STANDARD_GRADES } from "@/lib/grades";
 
 export const dynamic = "force-dynamic";
@@ -74,6 +74,8 @@ export default async function AdminOrdersPage({
   // Used to gate destructive bulk actions (cancel/refund) on the client
   // side so STAFF don't see buttons they can't actually click.
   const myRole = ((session?.user as { adminRole?: AdminRole } | undefined)?.adminRole ?? "STAFF") as AdminRole;
+  // STAFF never see dollar amounts (revenue tile, order totals, amount sort).
+  const showMoney = canViewMoney(myRole);
 
   // Grade filter is multi-select -- Next.js gives us a string when exactly
   // one "grade" query param is present and a string[] when there are
@@ -81,8 +83,9 @@ export default async function AdminOrdersPage({
   // up front for everything below.
   const selectedGrades = params.grade ? (Array.isArray(params.grade) ? params.grade : [params.grade]) : [];
 
+  const sortOptions = SORT_OPTIONS.filter((o) => showMoney || !o.value.startsWith("amount-"));
   const sortKey: OrderSortKey =
-    SORT_OPTIONS.some((o) => o.value === params.sort)
+    sortOptions.some((o) => o.value === params.sort)
       ? (params.sort as OrderSortKey)
       : "delivery-asc";
 
@@ -234,7 +237,7 @@ export default async function AdminOrdersPage({
           { label: "Total",    sub: "shown",      value: String(orders.length),         color: "text-editorial-ink", bg: "bg-white", border: "border-editorial-line" },
           { label: "Paid",     sub: "orders",     value: String(paidOrders.length),     color: "text-editorial-green", bg: "bg-editorial-sage", border: "border-editorial-sage" },
           { label: "Pending",  sub: "orders",     value: String(pendingOrders.length),  color: "text-editorial-clay", bg: "bg-[#F6EED9]", border: "border-[#E5D6A8]" },
-          { label: "Revenue",  sub: "from paid",  value: formatCurrency(revenue),       color: "text-editorial-green", bg: "bg-white", border: "border-editorial-line" },
+          ...(showMoney ? [{ label: "Revenue",  sub: "from paid",  value: formatCurrency(revenue),       color: "text-editorial-green", bg: "bg-white", border: "border-editorial-line" }] : []),
         ] as const).map(({ label, sub, value, color, bg, border }) => (
           <div key={label} className={`${bg} border ${border} rounded-[16px] p-3.5 min-h-20 shadow-[0_18px_44px_-22px_rgba(33,29,21,0.20)]`}>
             <p className="text-[10px] font-semibold text-editorial-ink-faint uppercase tracking-wide mb-1">
@@ -402,7 +405,7 @@ export default async function AdminOrdersPage({
           <label className="text-[10px] font-semibold text-editorial-ink-faint uppercase tracking-wide block mb-1">Sort by</label>
           <select name="sort" defaultValue={sortKey}
             className="w-full rounded-lg border border-editorial-line text-[12px] py-1.5 px-2 focus:border-editorial-green focus:ring-1 focus:ring-editorial-green">
-            {SORT_OPTIONS.map((o) => (
+            {sortOptions.map((o) => (
               <option key={o.value} value={o.value}>{o.label}</option>
             ))}
           </select>
@@ -413,7 +416,7 @@ export default async function AdminOrdersPage({
       </form>
 
       {/* ── Orders list ────────────────────────────────────────────── */}
-      <OrdersList orders={orders} myRole={myRole} showSchoolFields={showSchoolFields} adaptive={adaptive} />
+      <OrdersList orders={orders} myRole={myRole} showSchoolFields={showSchoolFields} adaptive={adaptive} showMoney={showMoney} />
     </div>
   );
 }

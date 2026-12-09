@@ -10,3 +10,9 @@ export function roleLevel(role: string | undefined): number {
 export function hasRole(userRole: string | undefined, minRole: AdminRole): boolean {
   return roleLevel(userRole) >= roleLevel(minRole);
 }
+
+/** Dollar amounts (revenue, order totals, prices, refunds) are MANAGER+ only.
+ *  STAFF run the kitchen and orders but never see money. Fails closed. */
+export function canViewMoney(userRole: string | undefined): boolean {
+  return hasRole(userRole, "MANAGER");
+}

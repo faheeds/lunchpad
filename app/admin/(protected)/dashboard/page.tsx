@@ -224,7 +224,7 @@ export default async function AdminDashboardPage() {
       severity: "danger",
       icon: "alert",
       label: `Payment failed for ${p.order.student?.studentName ?? "order"}`,
-      sub: `$${(p.amountCents / 100).toFixed(2)} · contact the customer`,
+      sub: canViewRevenue ? `$${(p.amountCents / 100).toFixed(2)} · contact the customer` : "contact the customer",
       href: `/admin/orders/${p.orderId}`,
     });
   }

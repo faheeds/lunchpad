@@ -137,6 +137,8 @@ export function AdminOrderForm({
 
   // Payment
   const allowedModes = PAYMENT_MODE_OPTIONS.filter((m) => roleAllows(myRole, m.minRole));
+  // STAFF never see dollar amounts; the server still prices the order.
+  const showPrices = myRole !== "STAFF";
   const [paymentMode, setPaymentMode] = useState<PaymentMode>(allowedModes[0]?.value ?? "stripe_link");
   const [manualMethod, setManualMethod] = useState<string>("cash");
   const [manualReference, setManualReference] = useState("");
@@ -530,9 +532,11 @@ export function AdminOrderForm({
                   >
                     <div className="flex items-start justify-between gap-2">
                       <p className="text-[12px] font-semibold text-ink leading-snug">{item.name}</p>
-                      <p className="text-[12px] font-semibold text-ink flex-shrink-0">
-                        {formatCurrency(item.basePriceCents)}
-                      </p>
+                      {showPrices && (
+                        <p className="text-[12px] font-semibold text-ink flex-shrink-0">
+                          {formatCurrency(item.basePriceCents)}
+                        </p>
+                      )}
                     </div>
                     {inCartCount > 0 && (
                       <p className="text-[10px] text-green-700 font-medium mt-1">
@@ -588,7 +592,7 @@ export function AdminOrderForm({
                             )}
                           >
                             + {o.name}
-                            {o.priceDeltaCents ? ` +${formatCurrency(o.priceDeltaCents)}` : ""}
+                            {showPrices && o.priceDeltaCents ? ` +${formatCurrency(o.priceDeltaCents)}` : ""}
                           </button>
                         ))}
                     </div>
@@ -624,7 +628,7 @@ export function AdminOrderForm({
                     onClick={addItemToCart}
                     className="flex-1 py-2 rounded-lg bg-brand-700 text-white text-[12px] font-semibold"
                   >
-                    Add to cart — {formatCurrency(activeLineTotal)}
+                    {showPrices ? `Add to cart — ${formatCurrency(activeLineTotal)}` : "Add to cart"}
                   </button>
                   <button
                     type="button"
@@ -660,13 +664,15 @@ export function AdminOrderForm({
                         Remove
                       </button>
                     </div>
-                    <p className="text-[12px] font-semibold text-ink">{formatCurrency(c.lineTotalCents)}</p>
+                    {showPrices && <p className="text-[12px] font-semibold text-ink">{formatCurrency(c.lineTotalCents)}</p>}
                   </div>
                 ))}
-                <div className="px-3 py-2 flex justify-between bg-white">
-                  <span className="text-[12px] font-semibold text-ink">Total</span>
-                  <span className="text-[14px] font-semibold text-ink">{formatCurrency(cartTotal)}</span>
-                </div>
+                {showPrices && (
+                  <div className="px-3 py-2 flex justify-between bg-white">
+                    <span className="text-[12px] font-semibold text-ink">Total</span>
+                    <span className="text-[14px] font-semibold text-ink">{formatCurrency(cartTotal)}</span>
+                  </div>
+                )}
               </div>
             )}
           </>

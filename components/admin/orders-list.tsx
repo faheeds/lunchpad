@@ -112,8 +112,12 @@ export function OrdersList({
   myRole = "STAFF",
   showSchoolFields = true,
   adaptive = false,
+  showMoney = false,
 }: {
   orders: OrderListItem[];
+  /** MANAGER+ only. When false (STAFF, or prop omitted) every dollar amount
+   *  and the refund action are hidden. Fails closed. */
+  showMoney?: boolean;
   /** Current admin's role — controls which bulk actions are shown. Defaults
    *  to STAFF so a missing prop fails closed. */
   myRole?: AdminRoleClient;
@@ -343,9 +347,11 @@ export function OrdersList({
               </p>
 
               {/* Total */}
-              <p className="text-sm font-bold text-editorial-ink flex-shrink-0">
-                {formatCurrency(order.totalCents)}
-              </p>
+              {showMoney && (
+                <p className="text-sm font-bold text-editorial-ink flex-shrink-0">
+                  {formatCurrency(order.totalCents)}
+                </p>
+              )}
 
               {/* Expand toggle */}
               <button type="button" onClick={() => toggleExpand(order.id)}
@@ -399,7 +405,7 @@ export function OrdersList({
                       Mark {order.payment?.method === "zelle" ? "Zelle received" : order.payment?.method === "cash" ? "cash received" : "as paid"} →
                     </Link>
                   )}
-                  {!awaitingPayment && <OrderRefundAction
+                  {showMoney && !awaitingPayment && <OrderRefundAction
                     orderId={order.id}
                     orderStatus={order.status}
                     items={order.items.map((item) => ({

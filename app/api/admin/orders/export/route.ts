@@ -3,6 +3,8 @@ import { NextResponse } from "next/server";
 import { formatList } from "@/lib/utils";
 import { formatInTimeZone } from "date-fns-tz";
 import { assertAdminApiRequest } from "@/lib/admin-auth";
+import { auth } from "@/lib/auth";
+import { canViewMoney } from "@/lib/roles";
 import { prisma } from "@/lib/db";
 
 export async function GET(request: Request) {
@@ -12,6 +14,9 @@ export async function GET(request: Request) {
   } catch {
     return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
   }
+
+  const exportSession = await auth();
+  const showMoney = canViewMoney((exportSession?.user as { adminRole?: string } | undefined)?.adminRole);
 
   const { searchParams } = new URL(request.url);
   const orderIdsParam = searchParams.get("orderIds");
@@ -76,7 +81,7 @@ export async function GET(request: Request) {
     allergyNotes: formatList(order.items.map((item) => item.allergyNotes).filter((n): n is string => n !== null)),
     specialInstructions: order.specialInstructions ?? "",
     parentName: order.parentName,
-    totalPaid: (order.totalCents / 100).toFixed(2),
+    ...(showMoney ? { totalPaid: (order.totalCents / 100).toFixed(2) } : {}),
   }));
 
   const csv = new Parser().parse(rows);

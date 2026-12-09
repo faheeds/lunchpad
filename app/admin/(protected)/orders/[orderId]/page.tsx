@@ -7,6 +7,7 @@ import { updateOrderAsAdmin, swapOrderItemAsAdmin } from "@/lib/orders";
 import { sendOrderModifiedEmail, sendOrderEditPaymentLinkEmail } from "@/lib/email/service";
 import { modifyOrderLinesAsAdmin, modifyWeeklyBatchAsAdmin, loadWeekEditorData, cancelPendingModification, getPendingModification, applyPendingNow } from "@/lib/order-modify";
 import { requireAdminRole, hasRole } from "@/lib/admin-auth";
+import { canViewMoney } from "@/lib/roles";
 import { auth } from "@/lib/auth";
 import { requireRestaurant } from "@/lib/restaurant";
 import { listActivity, logActivity } from "@/lib/activity";
@@ -366,6 +367,9 @@ export default async function AdminOrderDetailPage({
     !order.pendingEditCheckoutSession &&
     order.items.length > 0;
 
+  // STAFF never see dollar amounts anywhere on this page.
+  const showMoney = canViewMoney((swapSession?.user as { adminRole?: string } | undefined)?.adminRole);
+
   const canModify =
     hasRole((swapSession?.user as { adminRole?: string } | undefined)?.adminRole, "MANAGER") &&
     order.status === "PAID" &&
@@ -490,7 +494,7 @@ export default async function AdminOrderDetailPage({
               Cutoff: {cutoffStr}
             </p>
           </div>
-          <p className="text-lg font-semibold text-editorial-ink">{formatCurrency(order.totalCents)}</p>
+          {showMoney && <p className="text-lg font-semibold text-editorial-ink">{formatCurrency(order.totalCents)}</p>}
         </div>
         <div className="px-4 py-3">
           <p className="text-[11px] text-editorial-ink-soft mb-1">{labels.orderer}</p>
@@ -532,7 +536,7 @@ export default async function AdminOrderDetailPage({
           <div className="px-4 py-3 space-y-3">
             <p className="text-[12px] text-editorial-ink-soft">
               {unpaidOffline
-                ? `Customer chose to pay by ${order.payment.method}. Collect ${formatCurrency(order.totalCents)}, then mark it paid.`
+                ? `Customer chose to pay by ${order.payment.method}. ${showMoney ? `Collect ${formatCurrency(order.totalCents)}, then mark it paid.` : "Collect payment, then mark it paid."}`
                 : `Paid by ${order.payment.method}${order.payment.notes ? ` — ${order.payment.notes}` : ""}.`}
             </p>
             {unpaidOffline && (
@@ -572,7 +576,7 @@ export default async function AdminOrderDetailPage({
 
 
       {/* Refund section */}
-      {(order.status === "PAID" || order.status === "PARTIALLY_REFUNDED") && !unpaidOffline && (
+      {showMoney && (order.status === "PAID" || order.status === "PARTIALLY_REFUNDED") && !unpaidOffline && (
         <div className="rounded-[16px] border border-editorial-line bg-white overflow-hidden shadow-[0_18px_44px_-22px_rgba(33,29,21,0.20)]">
           <div className="px-4 py-3 border-b border-editorial-line">
             <p className="text-sm font-semibold text-editorial-ink">Refund</p>
@@ -632,14 +636,14 @@ export default async function AdminOrderDetailPage({
                     ].filter(Boolean).join(" · ") || "No customizations"}
                   </p>
                 </div>
-                <p className="text-sm font-semibold text-editorial-ink flex-shrink-0">{formatCurrency(item.lineTotalCents)}</p>
+                {showMoney && <p className="text-sm font-semibold text-editorial-ink flex-shrink-0">{formatCurrency(item.lineTotalCents)}</p>}
               </div>
             </div>
           ))}
           {openPayLink && (
             <div className="rounded-lg bg-editorial-paper-2 px-3 py-3 space-y-2">
               <p className="text-[13px] font-medium text-editorial-ink">
-                Waiting on payment of {formatCurrency(order.totalCents)} — payment link
+                {showMoney ? `Waiting on payment of ${formatCurrency(order.totalCents)}` : "Waiting on payment"} — payment link
               </p>
               <input readOnly value={openPayLink} className="w-full rounded-lg border border-editorial-line text-[12px] px-3 py-2 bg-white" />
               <div className="flex flex-wrap gap-2">
@@ -657,8 +661,8 @@ export default async function AdminOrderDetailPage({
             <div className="rounded-lg bg-editorial-paper-2 px-3 py-3 space-y-2">
               <p className="text-sm font-semibold text-editorial-ink">
                 {pendingMod.applied
-                  ? `Changes applied — ${formatCurrency(pendingMod.deltaCents)} balance due`
-                  : `Waiting on payment of ${formatCurrency(pendingMod.deltaCents)}`}
+                  ? `Changes applied${showMoney ? ` — ${formatCurrency(pendingMod.deltaCents)} balance due` : " — balance due"}`
+                  : `Waiting on payment${showMoney ? ` of ${formatCurrency(pendingMod.deltaCents)}` : ""}`}
               </p>
               <p className="text-[11px] text-editorial-ink-soft">
                 {pendingMod.applied
@@ -793,7 +797,7 @@ export default async function AdminOrderDetailPage({
                                   <input type="checkbox" name="additions" value={o.name}
                                     defaultChecked={item.additions.includes(o.name)} className="rounded border-editorial-line accent-editorial-green" />
                                   {o.name}
-                                  {o.priceDeltaCents > 0 && (
+                                  {showMoney && o.priceDeltaCents > 0 && (
                                     <span className="text-editorial-ink-faint">+{formatCurrency(o.priceDeltaCents)}</span>
                                   )}
                                 </label>
