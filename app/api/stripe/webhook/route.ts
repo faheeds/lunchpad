@@ -413,7 +413,17 @@ export async function POST(request: Request) {
                 // Email failures are logged and can be retried in admin.
               }
               if (sample.parentUserId) {
-                sendPushToParent(sample.parentUserId, { title: "Weekly orders confirmed!", body: "Your lunch orders for the week are set.", data: { screen: "weekly" } }).catch(() => {});
+                const dates = await prisma.order.findMany({
+                  where: { id: { in: result.createdOrderIds } },
+                  select: { deliveryDateId: true },
+                });
+                const isWeekly = new Set(dates.map((d) => d.deliveryDateId)).size > 1;
+                sendPushToParent(
+                  sample.parentUserId,
+                  isWeekly
+                    ? { title: "Weekly orders confirmed!", body: "Your lunch orders for the week are set.", data: { screen: "weekly" } }
+                    : { title: "Order confirmed!", body: "Your lunch order is on its way.", data: { screen: "order", orderId: result.createdOrderIds[0] } }
+                ).catch(() => {});
               }
             }
           }

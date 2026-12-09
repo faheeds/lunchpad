@@ -1006,6 +1006,25 @@ export function buildWeeklyConfirmationEmail(args: WeeklyConfirmationTemplateArg
   );
   const dayCount = sortedDays.length;
   const dayWord = dayCount === 1 ? "day" : "days";
+  // A checkout can hold several orders for ONE delivery date (e.g. two
+  // children, same day). That is a regular order, not a "weekly" one, so only
+  // call it weekly when the orders span more than one date.
+  const distinctDates = new Set(
+    sortedDays.map((d) => formatInTimeZone(d.deliveryDate, d.timezone, "yyyy-MM-dd"))
+  );
+  const isWeekly = distinctDates.size > 1;
+  const singleDayLabel = formatInTimeZone(sortedDays[0].deliveryDate, sortedDays[0].timezone, "EEEE, MMMM d");
+  const orderWord = dayCount === 1 ? "order" : "orders";
+  const subjectLine = isWeekly
+    ? `${args.restaurantName} — weekly order confirmed (${distinctDates.size} days)`
+    : `${args.restaurantName} — order confirmed (${singleDayLabel})`;
+  const headingLine = isWeekly ? "Weekly order confirmed" : "Order confirmed";
+  const introText = isWeekly
+    ? `Your weekly lunch order from ${args.restaurantName} is confirmed — ${distinctDates.size} days in all.`
+    : `Your lunch order from ${args.restaurantName} is confirmed for ${singleDayLabel}${dayCount > 1 ? ` — ${dayCount} ${orderWord} in all` : ""}.`;
+  const introHtml = isWeekly
+    ? `Your weekly lunch order is confirmed — <strong>${distinctDates.size} days</strong> in all.`
+    : `Your lunch order is confirmed for <strong>${singleDayLabel}</strong>${dayCount > 1 ? ` — <strong>${dayCount} ${orderWord}</strong> in all` : ""}.`;
 
   const textDays = sortedDays.map((d) => {
     const label = formatInTimeZone(d.deliveryDate, d.timezone, "EEEE, MMMM d");
@@ -1046,11 +1065,11 @@ export function buildWeeklyConfirmationEmail(args: WeeklyConfirmationTemplateArg
   });
 
   return {
-    subject: `${args.restaurantName} — weekly order confirmed (${dayCount} ${dayWord})`,
+    subject: subjectLine,
     text: [
       `Hi ${args.parentName},`,
       "",
-      `Your weekly lunch order from ${args.restaurantName} is confirmed — ${dayCount} ${dayWord} in all.`,
+      introText,
       "",
       ...textDays,
       "",
@@ -1065,9 +1084,9 @@ export function buildWeeklyConfirmationEmail(args: WeeklyConfirmationTemplateArg
       <div style="${base}">
         ${brandHeader(args.restaurantName, args.restaurantLogoUrl, args.restaurantPrimaryColor)}
         <div style="${card};border-top:none;border-radius:0 0 10px 10px;margin-top:0">
-          <h2 style="margin:0 0 12px;font-size:20px;color:#1c2a35">Weekly order confirmed</h2>
+          <h2 style="margin:0 0 12px;font-size:20px;color:#1c2a35">${headingLine}</h2>
           <p style="margin:0 0 8px">Hi ${args.parentName},</p>
-          <p style="margin:0 0 12px">Your weekly lunch order is confirmed — <strong>${dayCount} ${dayWord}</strong> in all.</p>
+          <p style="margin:0 0 12px">${introHtml}</p>
           ${htmlDays.join("")}
           <table style="border-collapse:collapse;width:100%;margin:16px 0">
             <tr><td style="padding:6px 0;"><strong>Total paid</strong></td><td style="text-align:right">${formatCurrency(args.totalCents)}</td></tr>
