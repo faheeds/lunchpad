@@ -14,6 +14,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireRestaurant } from "@/lib/restaurant";
 import { requireAdminRole } from "@/lib/admin-auth";
+import { auth } from "@/lib/auth";
+import { canViewMoney } from "@/lib/roles";
 import { EmptyState } from "@/components/admin/empty-state";
 
 export const dynamic = "force-dynamic";
@@ -76,6 +78,10 @@ export default async function AdminActivityPage({
   // managers care for governance; staff care because they need to know
   // when the menu or schedule changed.
   await requireAdminRole("STAFF");
+  const activitySession = await auth();
+  const showMoney = canViewMoney((activitySession?.user as { adminRole?: string } | undefined)?.adminRole);
+  // Summaries can embed dollar amounts ("Marked order paid — $12.00"); strip them for STAFF.
+  const redact = (text: string) => (showMoney ? text : text.replace(/\s*[—–-]?\s*\$\s?[\d,]+(?:\.\d{2})?/g, ""));
 
   const params = await searchParams;
   const days = Math.max(1, Math.min(180, parseInt(params.days ?? "30", 10) || 30));
@@ -188,7 +194,7 @@ export default async function AdminActivityPage({
                         {ENTITY_TYPE_LABELS[entry.entityType] ?? entry.entityType}
                       </span>
                     </div>
-                    <p className="text-[13px] text-editorial-ink leading-snug">{entry.summary}</p>
+                    <p className="text-[13px] text-editorial-ink leading-snug">{redact(entry.summary)}</p>
                     <p className="text-[11px] text-editorial-ink-faint mt-1">
                       {actorName}
                       <span className="text-editorial-line mx-1">·</span>

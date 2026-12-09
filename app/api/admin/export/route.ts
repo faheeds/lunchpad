@@ -4,6 +4,8 @@ import { listOrders } from "@/lib/orders";
 import { formatList } from "@/lib/utils";
 import { formatInTimeZone } from "date-fns-tz";
 import { requireAdmin } from "@/lib/admin-auth";
+import { auth } from "@/lib/auth";
+import { canViewMoney } from "@/lib/roles";
 import { requireRestaurant } from "@/lib/restaurant";
 
 export async function GET(request: Request) {
@@ -14,6 +16,8 @@ export async function GET(request: Request) {
   }
 
   const restaurant = await requireRestaurant();
+  const exportSession = await auth();
+  const showMoney = canViewMoney((exportSession?.user as { adminRole?: string } | undefined)?.adminRole);
   const { searchParams } = new URL(request.url);
   const deliveryDateId = searchParams.get("deliveryDateId") ?? undefined;
   const schoolId = searchParams.get("schoolId") ?? undefined;
@@ -53,7 +57,7 @@ export async function GET(request: Request) {
     removals: formatList(order.items.flatMap((item) => item.removals)),
     allergyNotes: order.items.map((item) => item.allergyNotes).find(Boolean) ?? "",
     specialInstructions: order.specialInstructions ?? "",
-    totalPaid: (order.totalCents / 100).toFixed(2),
+    ...(showMoney ? { totalPaid: (order.totalCents / 100).toFixed(2) } : {}),
   }));
 
   const csv = new Parser().parse(rows);

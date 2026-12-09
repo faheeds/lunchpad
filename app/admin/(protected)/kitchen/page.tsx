@@ -3,6 +3,8 @@ import Link from "next/link";
 import { prisma } from "@/lib/db";
 import { requireRestaurant } from "@/lib/restaurant";
 import { requireAdminRole } from "@/lib/admin-auth";
+import { canViewMoney } from "@/lib/roles";
+import { auth } from "@/lib/auth";
 import { formatInTimeZone } from "date-fns-tz";
 import { formatCurrency } from "@/lib/utils";
 import { PrintButton } from "@/components/admin/print-button";
@@ -19,11 +21,14 @@ export default async function KitchenSheetPage({
 }: {
   searchParams: Promise<{ deliveryDateId?: string }>;
 }) {
-  const [params, restaurant] = await Promise.all([
+  const [params, restaurant, , session] = await Promise.all([
     searchParams,
     requireRestaurant(),
-    requireAdminRole("MANAGER"),
+    // Kitchen sheet is for the whole team; dollar amounts are MANAGER+ only.
+    requireAdminRole("STAFF"),
+    auth(),
   ]);
+  const showMoney = canViewMoney((session?.user as { adminRole?: string } | undefined)?.adminRole);
 
   // Load all upcoming + recent delivery dates for the selector
   const allDates = await prisma.deliveryDate.findMany({
@@ -235,12 +240,14 @@ export default async function KitchenSheetPage({
                   </div>
                 ))}
               </div>
-              <div className="px-4 py-3 border-t border-editorial-line bg-editorial-paper-2 flex justify-between print:border-black/10 print:bg-white">
-                <p className="text-[12px] font-semibold text-editorial-ink-soft print:text-black">Total revenue</p>
-                <p className="text-[12px] font-semibold text-editorial-ink print:text-black">
-                  {formatCurrency(orders.reduce((s, o) => s + o.totalCents, 0))}
-                </p>
-              </div>
+              {showMoney && (
+                <div className="px-4 py-3 border-t border-editorial-line bg-editorial-paper-2 flex justify-between print:border-black/10 print:bg-white">
+                  <p className="text-[12px] font-semibold text-editorial-ink-soft print:text-black">Total revenue</p>
+                  <p className="text-[12px] font-semibold text-editorial-ink print:text-black">
+                    {formatCurrency(orders.reduce((s, o) => s + o.totalCents, 0))}
+                  </p>
+                </div>
+              )}
             </div>
 
             {/* ── Per-school order lists ─────────────────────────────── */}
@@ -311,7 +318,9 @@ export default async function KitchenSheetPage({
                         </div>
 
                         <div className="text-right flex-shrink-0">
-                          <p className="text-[12px] font-semibold text-editorial-ink print:text-black">{formatCurrency(order.totalCents)}</p>
+                          {showMoney && (
+                            <p className="text-[12px] font-semibold text-editorial-ink print:text-black">{formatCurrency(order.totalCents)}</p>
+                          )}
                           <p className="text-[10px] text-editorial-ink-faint mt-0.5 print:text-gray-600">#{order.orderNumber ?? order.id.slice(-6)}</p>
                         </div>
                       </div>
@@ -320,12 +329,14 @@ export default async function KitchenSheetPage({
                 </div>
 
                 {/* School subtotal */}
-                <div className="px-4 py-3 border-t border-editorial-line bg-editorial-paper-2 flex justify-between print:border-black/10 print:bg-white">
-                  <p className="text-[12px] font-semibold text-editorial-ink-soft print:text-black">{schoolName} subtotal</p>
-                  <p className="text-[12px] font-semibold text-editorial-ink print:text-black">
-                    {formatCurrency(schoolOrders.reduce((s, o) => s + o.totalCents, 0))}
-                  </p>
-                </div>
+                {showMoney && (
+                  <div className="px-4 py-3 border-t border-editorial-line bg-editorial-paper-2 flex justify-between print:border-black/10 print:bg-white">
+                    <p className="text-[12px] font-semibold text-editorial-ink-soft print:text-black">{schoolName} subtotal</p>
+                    <p className="text-[12px] font-semibold text-editorial-ink print:text-black">
+                      {formatCurrency(schoolOrders.reduce((s, o) => s + o.totalCents, 0))}
+                    </p>
+                  </div>
+                )}
               </div>
             ))}
           </>
