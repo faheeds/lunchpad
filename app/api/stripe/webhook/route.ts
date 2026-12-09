@@ -21,6 +21,20 @@ import { formatCurrency } from "@/lib/utils";
 import { sendPushForOrder, sendPushToParent } from "@/lib/push/service";
 import { cancelAbandonedOrder } from "@/lib/pending-orders";
 
+/**
+ * The PaymentIntent id for a completed Checkout Session, or null when there is
+ * none. A 100%-off session ($0 total) never creates a PaymentIntent, so
+ * `session.payment_intent` is null. We must NOT coerce that to "" -- the
+ * payment-intent columns are UNIQUE, so the second $0 checkout would collide on
+ * "" and its whole transaction would roll back, leaving the order PENDING.
+ * null is allowed to repeat.
+ */
+function sessionPaymentIntentId(session: Stripe.Checkout.Session): string | null {
+  const pi = session.payment_intent;
+  if (!pi) return null;
+  return typeof pi === "string" ? pi : pi.id ?? null;
+}
+
 export async function POST(request: Request) {
   if (!stripe || !env.STRIPE_WEBHOOK_SECRET) {
     return NextResponse.json({ error: "Stripe webhook is not configured." }, { status: 500 });
@@ -392,7 +406,7 @@ export async function POST(request: Request) {
         } else if (session.metadata?.checkoutType === "weekly_batch") {
           const result = await markWeeklyBatchPaidByCheckoutSession(
             session.id,
-            String(session.payment_intent || ""),
+            sessionPaymentIntentId(session),
             session.amount_total ?? null
           );
           // A weekly batch becomes several Order rows (one per delivery
@@ -430,7 +444,7 @@ export async function POST(request: Request) {
         } else {
           const order = await markOrderPaidByCheckoutSession(
             session.id,
-            String(session.payment_intent || ""),
+            sessionPaymentIntentId(session),
             session.amount_total ?? null
           );
           try {
