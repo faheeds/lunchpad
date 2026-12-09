@@ -826,6 +826,17 @@ export async function markWeeklyBatchPaidByCheckoutSession(
       return { batch, createdOrderIds: [] as string[] };
     }
 
+    // A $0 (100%-off) batch an admin has cancelled must stay cancelled: Stripe
+    // keeps retrying the original "completed" event for days, and without this
+    // a late retry would resurrect it into real orders. Paid batches are never
+    // skipped -- if money was collected we always create the orders.
+    if (
+      batch.status === WeeklyCheckoutStatus.CANCELLED &&
+      (amountTotalCents ?? batch.totalCents) === 0
+    ) {
+      return { batch, createdOrderIds: [] as string[] };
+    }
+
     const allocatedTotals = allocateActualTotal(
       batch.items.map((item) => item.lineTotalCents - item.discountCents),
       amountTotalCents ?? batch.totalCents
