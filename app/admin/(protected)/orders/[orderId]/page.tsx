@@ -14,6 +14,7 @@ import { listActivity, logActivity } from "@/lib/activity";
 import { formatInTimeZone } from "date-fns-tz";
 import { formatCurrency } from "@/lib/utils";
 import { stripe } from "@/lib/payments/stripe";
+import { getRequestBaseUrl } from "@/lib/request-base-url";
 import { CopyUrlButton } from "@/components/admin/copy-url-button";
 import { getLabels } from "@/lib/location-labels";
 import { issueOrderRefund } from "@/lib/refund";
@@ -385,6 +386,7 @@ export default async function AdminOrderDetailPage({
   // Unpaid order created with "payment link": show the live Stripe link so the
   // admin can copy it or text it (the email may not have reached the parent).
   let openPayLink: string | null = null;
+  const shortPayLink = `${await getRequestBaseUrl()}/pay/${order.id}`;
   if (
     order.status === "PENDING" &&
     order.payment?.provider === "stripe_checkout_link" &&
@@ -393,7 +395,7 @@ export default async function AdminOrderDetailPage({
   ) {
     try {
       const sess = await stripe.checkout.sessions.retrieve(order.checkoutSessionId);
-      if (sess.status === "open" && sess.payment_status !== "paid") openPayLink = sess.url ?? null;
+      if (sess.status === "open" && sess.payment_status !== "paid" && sess.url) openPayLink = shortPayLink;
     } catch {
       openPayLink = null;
     }
@@ -669,7 +671,20 @@ export default async function AdminOrderDetailPage({
                   ? "The kitchen already sees the updated order. The customer can still pay the link; or close the balance if you collected it another way or want to waive it."
                   : "The order stays as-is until the link is paid, then every change applies automatically. You can also apply the changes now and collect later."}
               </p>
-              {pendingMod.url && <input readOnly value={pendingMod.url} className="w-full rounded-lg border border-editorial-line text-[12px] px-3 py-2 bg-white" />}
+              {pendingMod.url && (
+                <>
+                  <input readOnly value={shortPayLink} className="w-full rounded-lg border border-editorial-line text-[12px] px-3 py-2 bg-white" />
+                  <div className="flex flex-wrap gap-2">
+                    <CopyUrlButton url={shortPayLink} />
+                    <a
+                      href={`sms:${order.customerPhone ?? ""}?&body=${encodeURIComponent(`Hi ${order.parentName}, here is your payment link for order ${order.orderNumber}: ${shortPayLink}`)}`}
+                      className="px-3 py-2 rounded-full text-[12px] font-medium border bg-white border-editorial-line text-editorial-ink-soft hover:text-editorial-ink"
+                    >
+                      Text this link
+                    </a>
+                  </div>
+                </>
+              )}
               <div className="flex flex-wrap gap-4">
                 {!pendingMod.applied && (
                   <form action={applyNowAction}>
