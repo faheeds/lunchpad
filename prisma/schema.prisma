@@ -99,6 +99,13 @@ model Restaurant {
   deliveryEnabled          Boolean        @default(false) // offer home/address delivery
   weeklyPlanningEnabled    Boolean        @default(true) // show "Plan the week" (multi-day ordering); operators can turn it off
 
+  // Menu assistant (rules + Postgres search, no LLM). Per-tenant switch,
+  // owner-written FAQ answers, and an optional custom allergen line.
+  assistantEnabled         Boolean        @default(true)
+  // [{ topic: string, patterns: string[], answer: string }]
+  assistantFaq             Json           @default("[]")
+  allergenNotice           String?
+
   // Storefront landing page. "classic" = the original page (existing tenants
   // are untouched); "v2" = the data-driven restaurant landing template.
   // New signups default to v2 in app/api/signup/route.ts.
@@ -159,6 +166,7 @@ model Restaurant {
   activityLogs             ActivityLog[]
   discounts                Discount[]
   deliveryNotifyRequests   DeliveryNotifyRequest[]
+  assistantQueries         AssistantQuery[]
 }
 
 // ─── ADMIN USERS ─────────────────────────────────────────────────────────────
@@ -390,6 +398,13 @@ model MenuItem {
   // original keyword-based auto-pick (burger/salad/chicken/mac & cheese)
   // so existing tenants keep working with zero setup.
   featuredOnLanding   Boolean            @default(false)
+  // Menu assistant: owner-added search words and synonyms ("sando", "smash").
+  keywords            String[]           @default([])
+  // Fixed ingredients that cannot be removed, so "no onions" can rule the
+  // item out. Removable ingredients live in MenuOption (REMOVAL).
+  ingredients         String[]           @default([])
+  // Powers the assistant's Kids chip.
+  kidFriendly         Boolean            @default(false)
   createdAt           DateTime           @default(now())
   updatedAt           DateTime           @updatedAt
   restaurant          Restaurant         @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
@@ -1029,4 +1044,31 @@ model MenuItemSize {
 
   @@unique([menuItemId, name])
   @@index([menuItemId])
+}
+
+// ─── MENU ASSISTANT ───────────────────────────────────────────────────────────
+
+enum AssistantSource {
+  TEXT
+  VOICE
+  CHIP
+}
+
+/// One customer question to the menu assistant. Used for owner insights
+/// (top questions, questions with no results, "Add to order" conversion).
+/// Deliberately stores no customer id, name, IP or audio. Rows older than
+/// 180 days are deleted by a daily job.
+model AssistantQuery {
+  id             String          @id @default(cuid())
+  restaurantId   String
+  q              String
+  intent         Json
+  resultCount    Int
+  matchedItemIds String[]        @default([])
+  addedItemId    String?
+  source         AssistantSource @default(TEXT)
+  createdAt      DateTime        @default(now())
+  restaurant     Restaurant      @relation(fields: [restaurantId], references: [id], onDelete: Cascade)
+
+  @@index([restaurantId, createdAt])
 }
