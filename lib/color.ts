@@ -117,6 +117,7 @@ export function themeCssBlock(opts: {
 
   // Contrast-safe variants computed automatically
   const brandOnWhite  = darkenForWhite(primary);          // always readable on white cards
+  const accentText     = darkenForWhite(accent);          // accent as text/icon on white (AA)
   const accentOnDark  = lightenForDark(accent, dark);     // always readable on dark header
   const primaryOnDark = lightenForDark(primary, dark);    // brand color readable on dark bg
 
@@ -132,6 +133,7 @@ export function themeCssBlock(opts: {
     `  --brand-on-dark-rgb: ${hexToRgbString(primaryOnDark)};`,
     `  --accent: ${accent};`,
     `  --accent-rgb: ${hexToRgbString(accent)};`,
+    `  --accent-text: ${accentText};`,
     `  --accent-on-dark: ${accentOnDark};`,
     `  --accent-on-dark-rgb: ${hexToRgbString(accentOnDark)};`,
     `  --dark-bg: ${dark};`,

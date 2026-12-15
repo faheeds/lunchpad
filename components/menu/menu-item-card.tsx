@@ -53,7 +53,7 @@ export function MenuItemCard({ item }: Props) {
       background: "white",
       borderRadius: 18,
       overflow: "hidden",
-      boxShadow: "0 1px 4px rgba(33,29,21,0.08)",
+      boxShadow: "0 1px 4px rgba(var(--body-text-rgb, 33,29,21), 0.08)",
       display: "flex",
       flexDirection: "column",
       border: "1px solid #E3DBC6",
@@ -86,11 +86,11 @@ export function MenuItemCard({ item }: Props) {
         {/* Price badge */}
         <div style={{
           position: "absolute", bottom: 10, right: 10,
-          background: "#211D15",
+          background: "var(--body-text, #211D15)",
           borderRadius: 10, padding: "4px 10px",
           fontSize: 13, fontWeight: 700, color: "#F6F1E6",
           letterSpacing: "0.01em",
-          fontFamily: "Fraunces, Georgia, serif",
+          fontFamily: "var(--font-display, Fraunces), Georgia, serif",
         }}>
           {sizes.length > 1 ? `From ${fmt(Math.min(...sizes.map((z) => z.priceCents)))}` : fmt(sizes.length === 1 ? sizes[0].priceCents : item.basePriceCents)}
         </div>
@@ -98,7 +98,7 @@ export function MenuItemCard({ item }: Props) {
 
       {/* Content */}
       <div style={{ padding: "14px 16px 16px", flex: 1, display: "flex", flexDirection: "column", gap: 8 }}>
-        <p style={{ fontSize: 15, fontWeight: 700, color: "#211D15", lineHeight: 1.2, margin: 0, fontFamily: "Fraunces, Georgia, serif" }}>
+        <p style={{ fontSize: 15, fontWeight: 700, color: "var(--body-text, #211D15)", lineHeight: 1.2, margin: 0, fontFamily: "var(--font-display, Fraunces), Georgia, serif" }}>
           {item.name}
         </p>
 
@@ -111,8 +111,8 @@ export function MenuItemCard({ item }: Props) {
         {/* Sizes — customer picks one here; the choice carries into the order form */}
         {sizes.length > 1 && (
           <div>
-            <p style={{ fontSize: 11, fontWeight: 600, color: "#211D15", margin: "0 0 4px" }}>
-              Choose a size{!pickedSize && <span style={{ color: "#C0673E" }}> (required)</span>}
+            <p style={{ fontSize: 11, fontWeight: 600, color: "var(--body-text, #211D15)", margin: "0 0 4px" }}>
+              Choose a size{!pickedSize && <span style={{ color: "var(--accent-text, #C0673E)" }}> (required)</span>}
             </p>
             <div style={{ display: "flex", flexWrap: "wrap", gap: 4 }}>
               {sizes.map((z) => {
@@ -120,8 +120,8 @@ export function MenuItemCard({ item }: Props) {
                 return (
                   <button key={z.id} type="button" onClick={() => setPickedSize(z.name)} style={{
                     fontSize: 11, padding: "3px 8px", borderRadius: 20, cursor: "pointer",
-                    background: active ? "#2C4031" : "#EFE8D7", color: active ? "#F6F1E6" : "#211D15",
-                    border: "1px solid " + (active ? "#2C4031" : "#E3DBC6"), fontWeight: 600,
+                    background: active ? "var(--brand-hex, #2C4031)" : "#EFE8D7", color: active ? "#F6F1E6" : "var(--body-text, #211D15)",
+                    border: "1px solid " + (active ? "var(--brand-hex, #2C4031)" : "#E3DBC6"), fontWeight: 600,
                   }}>
                     {z.name} {fmt(z.priceCents)}
                   </button>
@@ -142,7 +142,7 @@ export function MenuItemCard({ item }: Props) {
                 padding: 0, cursor: "pointer",
               }}
             >
-              <span style={{ fontSize: 11, fontWeight: 600, color: "#C0673E", fontFamily: "Fraunces, Georgia, serif" }}>
+              <span style={{ fontSize: 11, fontWeight: 600, color: "var(--accent-text, #C0673E)", fontFamily: "var(--font-display, Fraunces), Georgia, serif" }}>
                 + {addons.length} add-on{addons.length > 1 ? "s" : ""} available
               </span>
               <svg
@@ -159,8 +159,8 @@ export function MenuItemCard({ item }: Props) {
                 {addons.map((o) => (
                   <span key={o.id} style={{
                     fontSize: 11, padding: "3px 8px", borderRadius: 20,
-                    background: "#DEE2CF", color: "#2C4031",
-                    border: "1px solid #DEE2CF", fontWeight: 500,
+                    background: "rgba(var(--brand-rgb, 44,64,49), 0.15)", color: "var(--brand-on-white, #2C4031)",
+                    border: "1px solid rgba(var(--brand-rgb, 44,64,49), 0.15)", fontWeight: 500,
                   }}>
                     + {o.name}{o.priceDeltaCents ? ` (${fmt(o.priceDeltaCents)})` : " (free)"}
                   </span>
@@ -179,18 +179,18 @@ export function MenuItemCard({ item }: Props) {
             background: "#E3DBC6", color: "#938B78",
             borderRadius: 10, padding: "10px 16px",
             fontSize: 13, fontWeight: 600,
-            fontFamily: "Fraunces, Georgia, serif",
+            fontFamily: "var(--font-display, Fraunces), Georgia, serif",
           }}>
             Choose a size to order
           </div>
         ) : (
         <Link href={`/order?item=${item.slug}${pickedSize ? `&size=${encodeURIComponent(pickedSize)}` : ""}`} style={{
           display: "block", textAlign: "center",
-          background: "#C0673E", color: "#F6F1E6",
+          background: "var(--accent, #C0673E)", color: "#F6F1E6",
           borderRadius: 10, padding: "10px 16px",
           fontSize: 13, fontWeight: 600, textDecoration: "none",
           letterSpacing: "0.01em",
-          fontFamily: "Fraunces, Georgia, serif",
+          fontFamily: "var(--font-display, Fraunces), Georgia, serif",
         }}>
           Order this item →
         </Link>
