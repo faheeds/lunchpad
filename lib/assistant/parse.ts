@@ -216,6 +216,14 @@ export function parse(q: string, vocab: Vocab): Intent {
     }
   }
   {
+    // "gluten intolerant", "lactose intolerance", "celiac": same as "gluten free".
+    // Only known allergen words, so "I am intolerant to ..." is left alone.
+    const known = Object.keys(ALLERGEN_EXPANSIONS).map(escapeRe).join("|");
+    work = work
+      .replace(new RegExp(`\\b(${known}) (?:intolerant|intolerance|sensitive|sensitivity)\\b`, "g"), "$1 free")
+      .replace(/\b(?:celiac|coeliac)(?: disease)?\b/g, "gluten free");
+  }
+  {
     // "gluten free": a tag if the menu uses that tag, otherwise an exclusion.
     const re = /\b([a-z]+) free\b/g;
     let m: RegExpExecArray | null;

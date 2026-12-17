@@ -96,6 +96,15 @@ describe("allergies", () => {
     expect(r.notices[0]).toMatchObject({ kind: "ALLERGEN", text: "Call before you order." });
   });
 
+  it("understands 'intolerant', 'intolerance' and 'celiac' like 'gluten free'", () => {
+    for (const q of ["I am gluten intolerant. What can I order?", "gluten intolerance", "I'm celiac", "lactose intolerant"]) {
+      const r = ask(q);
+      expect(r.answer).not.toMatch(/I can help with this menu/);
+      expect(r.notices.some((n) => n.kind === "ALLERGEN")).toBe(true);
+    }
+    expect(names(ask("I am gluten intolerant. What can I order?"))).toEqual(["Garden Salad"]);
+  });
+
   it("treats a menu tag as the answer to 'gluten free'", () => {
     const r = ask("gluten free");
     expect(names(r)).toEqual(["Garden Salad"]);

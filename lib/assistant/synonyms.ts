@@ -28,6 +28,7 @@ export const ALLERGEN_EXPANSIONS: Record<string, string[]> = {
   peanut: ["peanut"],
   dairy: ["milk", "cheese", "butter", "cream", "yogurt", "whey"],
   milk: ["milk", "cheese", "butter", "cream", "yogurt", "whey"],
+  lactose: ["milk", "cheese", "butter", "cream", "yogurt", "whey"],
   gluten: ["wheat", "flour", "bun", "bread", "tortilla", "pita", "noodle", "pasta"],
   wheat: ["wheat", "flour", "bun", "bread", "tortilla", "pita", "noodle", "pasta"],
   shellfish: ["shrimp", "crab", "lobster", "clam", "oyster", "scallop", "mussel"],
