@@ -166,7 +166,7 @@ export function AssistantPanel() {
           <>
             <p style={{ margin: "10px 0 0", fontSize: 15, fontWeight: 600, color: ink, lineHeight: 1.45 }}>{data.answer}</p>
             <AssistantNotices notices={data.notices} />
-            <AssistantResults results={data.results} />
+            <AssistantResults results={data.results} queryId={data.queryId} />
             {data.total > data.results.length && (
               <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
                 <span style={{ fontSize: 14, color: "rgba(var(--body-text-rgb, 33,29,21), 0.65)" }}>

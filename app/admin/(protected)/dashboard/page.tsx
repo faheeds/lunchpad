@@ -10,6 +10,7 @@ import { CopyUrlButton } from "@/components/admin/copy-url-button";
 import { HomeNudges, type Nudge } from "@/components/admin/home-nudges";
 import { SampleDataBanner } from "@/components/admin/sample-data-banner";
 import { AccessDeniedBanner } from "@/components/admin/access-denied-banner";
+import { AssistantInsightsCard } from "@/components/admin/assistant-insights-card";
 
 export const dynamic = "force-dynamic";
 
@@ -365,6 +366,11 @@ export default async function AdminDashboardPage() {
           </div>
         ))}
       </div>
+
+      {/* ── Menu assistant: what customers asked ─────────────────── */}
+      {restaurant.assistantEnabled !== false && hasRole(session?.user?.adminRole, "MANAGER") && (
+        <AssistantInsightsCard restaurantId={restaurant.id} />
+      )}
 
       {/* ── Sales analytics drill-down ──────────────────────────── */}
       {/* Reports used to be its own top-level tab. We folded the

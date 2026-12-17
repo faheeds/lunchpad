@@ -9,6 +9,7 @@ import { prisma } from "@/lib/db";
 import { buildVocab } from "./vocab";
 import { parseFaq, toAssistantItem } from "./map";
 import type { AssistantItem } from "./types";
+import { summarizeQueries, type AssistantInsights } from "./insights";
 import type { AssistantLogRow, AssistantTenant, TenantData } from "./handler";
 
 const MENU_TTL_MS = 60_000;
@@ -97,4 +98,30 @@ export async function logAssistantQuery(row: AssistantLogRow): Promise<string | 
     select: { id: true },
   });
   return created.id;
+}
+
+/**
+ * Remembers which result was tapped. Only touches a query that belongs to
+ * this tenant, that listed this item, and that has no tap recorded yet.
+ */
+export async function recordAssistantClick(restaurantId: string, queryId: string, itemId: string): Promise<boolean> {
+  const res = await prisma.assistantQuery.updateMany({
+    where: { id: queryId, restaurantId, addedItemId: null, matchedItemIds: { has: itemId } },
+    data: { addedItemId: itemId },
+  });
+  return res.count > 0;
+}
+
+const MAX_ROWS = 5000;
+
+/** Owner dashboard numbers. Scoped to one restaurant. */
+export async function getAssistantInsights(restaurantId: string, days = 30): Promise<AssistantInsights> {
+  const since = new Date(Date.now() - days * 24 * 60 * 60 * 1000);
+  const rows = await prisma.assistantQuery.findMany({
+    where: { restaurantId, createdAt: { gte: since } },
+    select: { q: true, resultCount: true, addedItemId: true, source: true, intent: true },
+    orderBy: { createdAt: "desc" },
+    take: MAX_ROWS,
+  });
+  return summarizeQueries(rows, days);
 }
