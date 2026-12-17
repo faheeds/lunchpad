@@ -114,7 +114,32 @@ describe("handleAssistant", () => {
   it("does not send the parsed intent to the browser", async () => {
     const { deps } = setup();
     const res = await handleAssistant({ body: { q: "burger" }, ip: "x", restaurant: tenant("A"), deps });
-    expect(Object.keys(res.json as object).sort()).toEqual(["answer", "chips", "notices", "queryId", "results"]);
+    expect(Object.keys(res.json as object).sort()).toEqual(["answer", "chips", "notices", "queryId", "results", "total"]);
+  });
+});
+
+describe("show more", () => {
+  it("returns the total, honors limit, and does not log a repeat", async () => {
+    const { deps, logs } = setup();
+    const many = Array.from({ length: 25 }, (_, i) => item(`a${i}`, `Alpha ${i}`));
+    deps.loadData = async () => ({ items: many, vocab: buildVocab(many), faq: [], popularity: {} });
+    const first = await handleAssistant({ body: { q: "alpha" }, ip: "x", restaurant: tenant("A"), deps });
+    const f = first.json as { results: unknown[]; total: number };
+    expect(f.results).toHaveLength(10);
+    expect(f.total).toBe(25);
+    const more = await handleAssistant({ body: { q: "alpha", limit: 20 }, ip: "x", restaurant: tenant("A"), deps });
+    const m = more.json as { results: unknown[]; total: number; queryId: string | null };
+    expect(m.results).toHaveLength(20);
+    expect(m.queryId).toBeNull();
+    expect(logs).toHaveLength(1);
+  });
+
+  it("rejects an out-of-range limit", async () => {
+    const { deps } = setup();
+    for (const limit of [0, 51, 2.5, "10"]) {
+      const res = await handleAssistant({ body: { q: "alpha", limit }, ip: "x", restaurant: tenant("A"), deps });
+      expect(res.status).toBe(400);
+    }
   });
 });
 

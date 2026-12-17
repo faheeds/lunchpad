@@ -212,7 +212,9 @@ describe("never a dead end", () => {
       name: `Item ${i}`,
       sortOrder: i,
     }));
-    expect(ask("sides", { items: many }).results.length).toBeLessThanOrEqual(10);
+    const capped = ask("sides", { items: many });
+    expect(capped.results.length).toBeLessThanOrEqual(10);
+    expect(capped.total).toBe(30);
   });
 });
 

@@ -4,7 +4,7 @@
  * file only wires real dependencies into this.
  */
 import { z } from "zod";
-import { answerQuestion } from "./index";
+import { answerQuestion, MAX_RESULTS } from "./index";
 import type {
   AssistantItem,
   AssistantNotice,
@@ -63,6 +63,8 @@ const bodySchema = z.object({
   q: z.string().trim().min(1).max(MAX_QUESTION_LENGTH),
   source: z.enum(["TEXT", "VOICE", "CHIP"]).default("TEXT"),
   chip: z.string().max(60).nullish(),
+  /** "Show more": how many results to return (default 10, at most 50). */
+  limit: z.number().int().min(1).max(50).optional(),
 });
 
 export type AssistantApiResponse = {
@@ -71,6 +73,8 @@ export type AssistantApiResponse = {
   results: AssistantResultItem[];
   notices: AssistantNotice[];
   chips: string[];
+  /** Total matches, which can exceed results.length. */
+  total: number;
 };
 
 export async function handleAssistant(args: {
@@ -99,7 +103,7 @@ export async function handleAssistant(args: {
   if (!parsed.success) {
     return { status: 400, json: { error: "Please type a question (up to 200 characters)." } };
   }
-  const { q, source } = parsed.data;
+  const { q, source, limit } = parsed.data;
 
   const data = await deps.loadData(restaurant);
   const response = answerQuestion({
@@ -108,6 +112,7 @@ export async function handleAssistant(args: {
     vocab: data.vocab,
     faq: data.faq,
     popularity: data.popularity,
+    limit,
     restaurant: {
       name: restaurant.name,
       contactPhone: restaurant.contactPhone,
@@ -117,8 +122,9 @@ export async function handleAssistant(args: {
     },
   });
 
+  // "Show more" repeats a question already logged, so it is not logged again.
   let queryId: string | null = null;
-  try {
+  if (limit === undefined || limit <= MAX_RESULTS) try {
     queryId = await deps.logQuery({
       restaurantId: restaurant.id,
       q,
@@ -137,6 +143,7 @@ export async function handleAssistant(args: {
     results: response.results,
     notices: response.notices,
     chips: response.chips,
+    total: response.total,
   };
   return { status: 200, json: out };
 }

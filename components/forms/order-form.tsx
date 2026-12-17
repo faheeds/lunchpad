@@ -360,6 +360,20 @@ export function OrderForm({
     );
   }, [step, initialItemSlug, initialSize, initialRemovals, menuItems]);
 
+  // Arriving from an assistant/menu deep link (?item=): when the location is
+  // already chosen, pick its earliest open date and jump straight to the menu
+  // step so the linked item is on screen. The customer can still go back and
+  // change the date.
+  const deepLinkAdvanced = useRef(false);
+  useEffect(() => {
+    if (deepLinkAdvanced.current || step !== 1 || !initialItemSlug) return;
+    if (!selectedSchoolId || selectedDeliveryDateId || schoolDeliveryDates.length === 0) return;
+    deepLinkAdvanced.current = true;
+    setSelectedDeliveryDateId(schoolDeliveryDates[0].id);
+    window.history.pushState({ orderStep: 2 }, "");
+    setStep(2);
+  }, [step, initialItemSlug, selectedSchoolId, selectedDeliveryDateId, schoolDeliveryDates]);
+
   // Sized items with more than one size start with NO size selected, so
   // the customer is always asked.
   useEffect(() => {

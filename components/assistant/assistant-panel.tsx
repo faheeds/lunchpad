@@ -12,10 +12,13 @@ type ApiResponse = {
   results: AssistantResultItem[];
   notices: AssistantNotice[];
   chips: string[];
+  total: number;
 };
 
 const STARTER_CHIPS = ["What's popular?", "Under $10", "Kid-friendly", "No onions"];
 const MAX_LEN = 200;
+const PAGE = 10;
+const MAX_SHOWN = 50;
 
 export function AssistantPanel() {
   const [q, setQ] = useState("");
@@ -23,19 +26,21 @@ export function AssistantPanel() {
   const [data, setData] = useState<ApiResponse | null>(null);
   const [error, setError] = useState<string | null>(null);
   const seq = useRef(0);
+  const last = useRef<{ q: string; source: Source } | null>(null);
   const inputRef = useRef<HTMLInputElement>(null);
 
-  const ask = useCallback(async (text: string, source: Source) => {
+  const ask = useCallback(async (text: string, source: Source, limit?: number) => {
     const question = text.trim().slice(0, MAX_LEN);
     if (!question) return;
     const mine = ++seq.current;
+    last.current = { q: question, source };
     setBusy(true);
     setError(null);
     try {
       const res = await fetch("/api/assistant", {
         method: "POST",
         headers: { "content-type": "application/json" },
-        body: JSON.stringify({ q: question, source, ...(source === "CHIP" ? { chip: question.slice(0, 60) } : {}) }),
+        body: JSON.stringify({ q: question, source, ...(source === "CHIP" ? { chip: question.slice(0, 60) } : {}), ...(limit ? { limit } : {}) }),
       });
       if (mine !== seq.current) return;
       if (res.status === 429) {
@@ -61,6 +66,7 @@ export function AssistantPanel() {
 
   const clear = () => {
     seq.current++;
+    last.current = null;
     setQ("");
     setData(null);
     setError(null);
@@ -161,6 +167,23 @@ export function AssistantPanel() {
             <p style={{ margin: "10px 0 0", fontSize: 15, fontWeight: 600, color: ink, lineHeight: 1.45 }}>{data.answer}</p>
             <AssistantNotices notices={data.notices} />
             <AssistantResults results={data.results} />
+            {data.total > data.results.length && (
+              <div style={{ marginTop: 10, display: "flex", alignItems: "center", gap: 12, flexWrap: "wrap" }}>
+                <span style={{ fontSize: 14, color: "rgba(var(--body-text-rgb, 33,29,21), 0.65)" }}>
+                  Showing {data.results.length} of {data.total}
+                </span>
+                {data.results.length < MAX_SHOWN && last.current && (
+                  <button
+                    type="button"
+                    disabled={busy}
+                    onClick={() => last.current && void ask(last.current.q, last.current.source, Math.min(MAX_SHOWN, data.results.length + PAGE))}
+                    style={{ padding: "7px 14px", borderRadius: 20, cursor: "pointer", background: "white", border: "1.5px solid #E3DBC6", fontSize: 14, fontWeight: 600, color: ink }}
+                  >
+                    Show more
+                  </button>
+                )}
+              </div>
+            )}
             <button
               type="button"
               onClick={clear}
