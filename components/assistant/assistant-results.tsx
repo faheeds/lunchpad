@@ -42,7 +42,22 @@ export function AssistantNotices({ notices }: { notices: AssistantNotice[] }) {
   );
 }
 
-export function AssistantResults({ results }: { results: AssistantResultItem[] }) {
+/** Tells the server which result was tapped. Best effort; never blocks navigation. */
+function reportClick(queryId: string | null, itemId: string) {
+  if (!queryId) return;
+  try {
+    void fetch("/api/assistant/click", {
+      method: "POST",
+      headers: { "content-type": "application/json" },
+      body: JSON.stringify({ queryId, itemId }),
+      keepalive: true,
+    }).catch(() => {});
+  } catch {
+    // ignore
+  }
+}
+
+export function AssistantResults({ results, queryId = null }: { results: AssistantResultItem[]; queryId?: string | null }) {
   if (results.length === 0) return null;
   return (
     <ul style={{ listStyle: "none", margin: "12px 0 0", padding: 0, display: "flex", flexDirection: "column", gap: 8 }}>
@@ -50,6 +65,7 @@ export function AssistantResults({ results }: { results: AssistantResultItem[] }
         <li key={r.itemId}>
           <Link
             href={buildOrderHref(r)}
+            onClick={() => reportClick(queryId, r.itemId)}
             style={{
               display: "flex", alignItems: "center", gap: 12, padding: 10,
               background: "white", border: "1px solid #E3DBC6", borderRadius: 14,

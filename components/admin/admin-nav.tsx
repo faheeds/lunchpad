@@ -35,6 +35,7 @@ const ALL_LINKS: { href: string; label: string; minRole: AdminRole }[] = [
   // Discounts — slots between Menu (what you sell) and Locations (where).
   // MANAGER+ so finance/promo decisions stay scoped above frontline staff.
   { href: "/admin/discounts",      label: "Discounts",    minRole: "MANAGER" },
+  { href: "/admin/assistant",      label: "Assistant",    minRole: "MANAGER" },
   { href: "/admin/locations",      label: "Locations",    minRole: "OWNER"   },
   { href: "/admin/team",           label: "Team",         minRole: "MANAGER" },
   // Activity log — STAFF+ for transparency.
