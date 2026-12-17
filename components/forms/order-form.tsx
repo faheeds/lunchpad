@@ -99,6 +99,8 @@ type OrderFormProps = {
   initialItemSlug?: string;
   /** Size picked on the public menu card; applied when the item auto-selects. */
   initialSize?: string;
+  /** Removal names pre-selected from the menu assistant (`remove=`). Only those the item actually offers are applied. */
+  initialRemovals?: string[];
   /** Items from a reorder that aren't on the current date's menu — shown as a warning banner */
   unavailableReorderItems?: string[];
   /** Items from a reorder that are on the menu but need a manual choice/size before adding */
@@ -186,7 +188,7 @@ function getTimeToDeadline(cutoffAt: string, timezone: string): { days: number; 
 export function OrderForm({
   deliveryDates, menuItemsByDeliveryDate, savedChildren = [], operatorType,
   initialParentProfile, initialSchoolId, initialDeliveryDateId, initialCartItems = [],
-  initialItemSlug, initialSize, unavailableReorderItems = [], needsSelectionItems = [], soldOutByDeliveryDate = {},
+  initialItemSlug, initialSize, initialRemovals, unavailableReorderItems = [], needsSelectionItems = [], soldOutByDeliveryDate = {},
   categoryOrder = [],
   payment,
 }: OrderFormProps) {
@@ -352,8 +354,11 @@ export function OrderForm({
     setSelectedChoice("");
     setSelectedSize(initialSize && (match.sizes ?? []).some((z) => z.name === initialSize) ? initialSize : "");
     setSelectedAdditions([]);
-    setSelectedRemovals([]);
-  }, [step, initialItemSlug, initialSize, menuItems]);
+    const wanted = new Set((initialRemovals ?? []).map((n) => n.toLowerCase()));
+    setSelectedRemovals(
+      match.options.filter((o) => o.optionType === "REMOVAL" && wanted.has(o.name.toLowerCase())).map((o) => o.name),
+    );
+  }, [step, initialItemSlug, initialSize, initialRemovals, menuItems]);
 
   // Sized items with more than one size start with NO size selected, so
   // the customer is always asked.

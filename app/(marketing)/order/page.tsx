@@ -11,13 +11,14 @@ import { SiteFooter } from "@/components/site-footer";
 import { AppNav } from "@/components/app-nav";
 import { OrderForm } from "@/components/forms/order-form";
 import { NotifyMeForm } from "@/components/forms/notify-me-form";
+import { parseRemoveParam } from "@/lib/assistant/order-link";
 
 export const dynamic = "force-dynamic";
 
 export default async function OrderPage({
   searchParams
 }: {
-  searchParams: Promise<{ reorder?: string; item?: string; size?: string; childId?: string }>;
+  searchParams: Promise<{ reorder?: string; item?: string; size?: string; childId?: string; remove?: string }>;
 }) {
   const session = await auth();
   // If a parent is on the apex (no slug header), bounce them to their
@@ -375,6 +376,7 @@ export default async function OrderPage({
               categoryOrder={categoryOrder}
               initialItemSlug={params.item}
               initialSize={params.size}
+              initialRemovals={parseRemoveParam(params.remove)}
             />
           ) : (
             <div className="space-y-4">
