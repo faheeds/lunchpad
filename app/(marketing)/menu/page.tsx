@@ -6,6 +6,7 @@ import { AppNav } from "@/components/app-nav";
 import { MenuItemCard } from "@/components/menu/menu-item-card";
 import { getCurrentRestaurant } from "@/lib/restaurant";
 import { sortCategoryNames } from "@/lib/menu-config";
+import { AssistantPanel } from "@/components/assistant/assistant-panel";
 
 export const dynamic = "force-dynamic";
 
@@ -91,6 +92,8 @@ export default async function MenuPage() {
             </svg>
           </Link>
         </div>
+
+        {restaurant && restaurant.assistantEnabled !== false && totalItems > 0 && <AssistantPanel />}
 
         {/* ── Category quick-jump pills ───────────────────────────────────── */}
         <div style={{
