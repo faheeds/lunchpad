@@ -110,11 +110,13 @@ export function respond(args: {
   items: AssistantItem[];
   faq: FaqEntry[];
   restaurant: RestaurantInfo;
+  /** Most results to return; defaults to MAX_RESULTS. */
+  limit?: number;
 }): AssistantResponse {
   const { intent, outcome, items, faq, restaurant } = args;
   const notices: AssistantNotice[] = [];
   const chips = buildChips(items, intent);
-  const base = { intent, chips, notices };
+  const base = { intent, chips, notices, total: 0 };
 
   if (intent.allergy) {
     notices.push({
@@ -136,7 +138,7 @@ export function respond(args: {
   }
 
   const ranked = [...outcome.exact, ...outcome.madeWithout];
-  const results = ranked.slice(0, MAX_RESULTS).map(toResult);
+  const results = ranked.slice(0, args.limit ?? MAX_RESULTS).map(toResult);
   const without = joinList(intent.excludeLabels);
 
   if (ranked.length === 0) {
@@ -185,5 +187,5 @@ export function respond(args: {
     answer = `${ranked.length} ${filters ? filters + " " : ""}${plural(ranked.length, "item", "items")}${priceText(intent)}.`;
   }
 
-  return { ...base, answer, results };
+  return { ...base, answer, results, total: ranked.length };
 }

@@ -115,6 +115,8 @@ export type AssistantNotice =
   | { kind: "OUT_OF_SCOPE"; text: string };
 
 export type AssistantResponse = {
+  /** How many items matched in all; `results` may be capped below this. */
+  total: number;
   answer: string;
   results: AssistantResultItem[];
   notices: AssistantNotice[];

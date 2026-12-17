@@ -33,10 +33,11 @@ export function answerQuestion(args: {
   faq?: FaqEntry[];
   popularity?: Record<string, number>;
   restaurant: RestaurantInfo;
+  limit?: number;
 }): AssistantResponse {
   const faq = args.faq ?? [];
   const vocab = args.vocab ?? buildVocab(args.items, faq);
   const intent = parse(args.q, vocab);
   const outcome = rank(args.items, intent, args.popularity ?? {});
-  return respond({ intent, outcome, items: args.items, faq, restaurant: args.restaurant });
+  return respond({ intent, outcome, items: args.items, faq, restaurant: args.restaurant, limit: args.limit });
 }
