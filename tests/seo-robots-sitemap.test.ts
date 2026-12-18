@@ -105,6 +105,8 @@ describe("sitemap", () => {
   const PLATFORM_URLS = [
     "/",
     "/signup",
+    "/school-lunch-ordering-software",
+    "/hot-lunch-program-software",
     "/blog",
     "/blog/start-a-school-lunch-program-as-a-restaurant",
     "/contact",
@@ -117,7 +119,7 @@ describe("sitemap", () => {
     expect(await sitemap()).toEqual([]);
   });
 
-  it("platform: exactly the 7 public urls in order, never touches the DB", async () => {
+  it("platform: exactly the 9 public urls in order, never touches the DB", async () => {
     const s = await sitemap();
     expect(s.map((e) => e.url)).toEqual(PLATFORM_URLS);
     expect(m.getCurrentRestaurant).not.toHaveBeenCalled();
@@ -161,12 +163,13 @@ describe("sitemap", () => {
     await expect(sitemap()).rejects.toThrow("sync boom");
   });
 
-  it("platform entries carry url + changeFrequency + priority; /blog and posts also lastModified", async () => {
+  it("platform entries carry url + changeFrequency + priority; /blog, posts and landing pages also lastModified", async () => {
     const s = await sitemap();
+    const dated = new Set(["/blog", "/school-lunch-ordering-software", "/hot-lunch-program-software"]);
     for (const e of s) {
       const path = new URL(e.url).pathname;
       const keys = Object.keys(e).sort();
-      if (path === "/blog" || path.startsWith("/blog/")) {
+      if (dated.has(path) || path.startsWith("/blog/")) {
         expect(keys).toEqual(["changeFrequency", "lastModified", "priority", "url"]);
         expect(String(e.lastModified)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
       } else {
