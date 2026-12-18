@@ -1,7 +1,15 @@
+import type { Metadata } from "next";
 import { SiteHeaderServer } from "@/components/site-header-server";
 import { AppNav } from "@/components/app-nav";
 import { getCurrentRestaurant } from "@/lib/restaurant";
 import { FAQAccordion } from "@/components/faq-accordion";
+
+export const metadata: Metadata = {
+  title: "FAQ",
+  description:
+    "Answers to common questions about ordering lunch, payments, cutoffs and refunds.",
+};
+
 
 export const dynamic = "force-dynamic";
 

@@ -896,6 +896,7 @@ export function PlatformLanding() {
             <div className="footer-col">
               <h4>Company</h4>
               <a href="#testimonials">Operator stories</a>
+              <Link href="/blog">Blog</Link>
               <Link href="/contact">Contact</Link>
             </div>
             <div className="footer-col">

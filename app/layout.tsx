@@ -12,6 +12,7 @@ import {
   PLATFORM_TITLE,
   PLATFORM_OG_TITLE,
   PLATFORM_DESCRIPTION,
+  platformVerification,
 } from "@/lib/seo";
 import "./globals.css";
 
@@ -40,6 +41,9 @@ export async function generateMetadata(): Promise<Metadata> {
     metadataBase: new URL(site.origin),
     alternates: { canonical: "./" },
     robots: site.kind === "preview" ? { index: false, follow: false } : undefined,
+    // Search Console / Bing Webmaster ownership tags — apex marketing site only,
+    // never on tenant subdomains or previews.
+    verification: !restaurant && site.kind === "platform" ? platformVerification() : undefined,
     title: restaurant
       ? { default: restaurant.name, template: `%s | ${restaurant.name}` }
       : { default: PLATFORM_TITLE, template: "%s | LunchPad" },

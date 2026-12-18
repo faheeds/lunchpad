@@ -33,6 +33,7 @@ const nextConfig = {
       "/weekly",
       "/mobile-login",
       "/checkout/:path*",
+      "/pay/:path*",
       "/api/:path*",
     ];
     return privateSources.map((source) => ({

@@ -58,6 +58,26 @@ export async function getSiteContext(): Promise<SiteContext> {
   return classifyHost(host);
 }
 
+/** Public profiles that identify the LunchPad organization (schema.org sameAs). */
+export const PLATFORM_SAME_AS = ["https://www.linkedin.com/company/118454053/"];
+
+/**
+ * Search-engine ownership tokens, read from env so they never need a code
+ * change: GOOGLE_SITE_VERIFICATION (Search Console "HTML tag" method) and
+ * BING_SITE_VERIFICATION (Bing Webmaster Tools "meta tag" method).
+ */
+export function platformVerification(): {
+  google?: string;
+  other?: Record<string, string>;
+} {
+  const google = process.env.GOOGLE_SITE_VERIFICATION?.trim() || undefined;
+  const bing = process.env.BING_SITE_VERIFICATION?.trim() || undefined;
+  return {
+    ...(google ? { google } : {}),
+    ...(bing ? { other: { "msvalidate.01": bing } } : {}),
+  };
+}
+
 export function platformJsonLd(origin: string) {
   return [
     {
@@ -65,6 +85,8 @@ export function platformJsonLd(origin: string) {
       "@type": "Organization",
       name: "LunchPad",
       url: origin,
+      description: PLATFORM_DESCRIPTION,
+      sameAs: PLATFORM_SAME_AS,
     },
     {
       "@context": "https://schema.org",

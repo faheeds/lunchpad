@@ -1,7 +1,15 @@
+import type { Metadata } from "next";
 import Link from "next/link";
 import { SiteHeaderServer } from "@/components/site-header-server";
 import { SiteFooter } from "@/components/site-footer";
 import { AppNav } from "@/components/app-nav";
+
+export const metadata: Metadata = {
+  title: "Privacy Policy",
+  description:
+    "How LunchPad collects, uses and protects personal data for operators, parents and customers.",
+};
+
 
 export default async function PrivacyPage() {
   return (

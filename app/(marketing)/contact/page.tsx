@@ -1,8 +1,16 @@
+import type { Metadata } from "next";
 import { SiteHeaderServer } from "@/components/site-header-server";
 import { SiteFooter } from "@/components/site-footer";
 import { AppNav } from "@/components/app-nav";
 import { getCurrentRestaurant } from "@/lib/restaurant";
 import { ContactForm } from "./contact-form";
+
+export const metadata: Metadata = {
+  title: "Contact",
+  description:
+    "Questions about LunchPad lunch ordering software, or about your order? Send us a message and we will get back to you.",
+};
+
 
 export const dynamic = "force-dynamic";
 
