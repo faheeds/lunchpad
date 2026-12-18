@@ -253,3 +253,16 @@ body .app-shell:has(.admin-shell) {
     box-shadow: 0 22px 48px -26px rgba(44, 64, 49, 0.35), 0 0 0 1px rgba(44, 64, 49, 0.05), inset 0 1px 0 rgba(255, 255, 255, 0.9);
   }
 }
+
+/* ── Blog article body (rendered from lib/markdown.ts) ───────────────────── */
+.lp-article { color: #211D15; font-size: 17px; line-height: 1.7; }
+.lp-article h2 { font-family: "Fraunces", Georgia, serif; font-size: 1.6rem; font-weight: 600; line-height: 1.25; margin: 2.2rem 0 0.8rem; }
+.lp-article h3 { font-family: "Fraunces", Georgia, serif; font-size: 1.25rem; font-weight: 600; margin: 1.6rem 0 0.6rem; }
+.lp-article p { margin: 0 0 1.1rem; color: #3E382C; }
+.lp-article ul, .lp-article ol { margin: 0 0 1.2rem 1.4rem; color: #3E382C; }
+.lp-article ul { list-style: disc; }
+.lp-article ol { list-style: decimal; }
+.lp-article li { margin: 0.35rem 0; }
+.lp-article a { color: #2C4031; text-decoration: underline; text-underline-offset: 3px; }
+.lp-article blockquote { border-left: 3px solid #C9BFA6; padding-left: 1rem; margin: 0 0 1.2rem; font-style: italic; }
+.lp-article code { background: #F3EEE2; border-radius: 4px; padding: 0 4px; font-size: 0.92em; }

@@ -1,7 +1,7 @@
 import type { MetadataRoute } from "next";
 import { getSiteContext } from "@/lib/seo";
 
-const PRIVATE = ["/admin", "/account", "/api", "/history", "/weekly", "/mobile-login", "/checkout"];
+const PRIVATE = ["/admin", "/account", "/api", "/history", "/weekly", "/mobile-login", "/checkout", "/pay"];
 
 export default async function robots(): Promise<MetadataRoute.Robots> {
   const site = await getSiteContext();
