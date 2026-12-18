@@ -1,6 +1,7 @@
 import { getSiteContext } from "@/lib/seo";
 import { getAllPosts } from "@/lib/blog";
 import { PRICING } from "@/lib/platform-content";
+import { LANDING_PAGES } from "@/lib/landing-pages";
 
 export const dynamic = "force-dynamic";
 
@@ -40,13 +41,14 @@ Key features:
 
 ## Pricing
 
-Monthly plans with a 14-day free trial and no per-order fees:
+Monthly plans with a 14-day free trial (card payments carry a per-order processing fee):
 ${plans}
 
 ## Links
 
 - [Home](${o}/)
 - [Start a free trial](${o}/signup)
+${LANDING_PAGES.map((lp) => `- [${lp.h1}](${o}${lp.path})`).join("\n")}
 - [Contact](${o}/contact)
 - [Blog](${o}/blog)
 

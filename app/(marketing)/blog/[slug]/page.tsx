@@ -123,7 +123,6 @@ export default async function BlogPostPage({ params }: Props) {
                 </p>
                 <p className="text-editorial-ink-soft mb-4">
                   Online menus, ordering cutoffs, card payments and kitchen labels in one place.
-                  No per-order fees.
                 </p>
                 <Link
                   href="/signup"

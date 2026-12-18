@@ -891,6 +891,8 @@ export function PlatformLanding() {
               <a href="#features">Features</a>
               <a href="#how">How it works</a>
               <a href="#pricing">Pricing</a>
+              <Link href="/school-lunch-ordering-software">School lunch ordering</Link>
+              <Link href="/hot-lunch-program-software">Hot lunch programs</Link>
               <Link href="/admin/login">Sign in</Link>
             </div>
             <div className="footer-col">

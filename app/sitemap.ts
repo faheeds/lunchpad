@@ -2,6 +2,7 @@ import type { MetadataRoute } from "next";
 import { getSiteContext } from "@/lib/seo";
 import { getCurrentRestaurant } from "@/lib/restaurant";
 import { getAllPosts } from "@/lib/blog";
+import { LANDING_PAGES } from "@/lib/landing-pages";
 
 export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
   const site = await getSiteContext();
@@ -13,6 +14,12 @@ export default async function sitemap(): Promise<MetadataRoute.Sitemap> {
     return [
       { url: `${site.origin}/`, changeFrequency: "weekly", priority: 1 },
       { url: `${site.origin}/signup`, changeFrequency: "monthly", priority: 0.8 },
+      ...LANDING_PAGES.map((lp) => ({
+        url: `${site.origin}${lp.path}`,
+        lastModified: lp.updatedAt,
+        changeFrequency: "monthly" as const,
+        priority: 0.9,
+      })),
       {
         url: `${site.origin}/blog`,
         changeFrequency: "weekly",

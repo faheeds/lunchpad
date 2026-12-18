@@ -7,7 +7,7 @@ export const startSchoolLunchProgram: BlogPost = {
   description:
     "A practical guide for restaurants: find a school, set the menu and price, take orders before a cutoff, collect payment up front, and deliver on time.",
   targetKeyword: "how to start a school lunch program as a restaurant",
-  publishedAt: "2026-12-18",
+  publishedAt: "2026-12-17",
   author: "Faheed Subhani",
   body: `
 To start a school lunch program as a restaurant, you need four things: a school that wants a lunch option, a short menu you can make in volume, a way to take orders and payment before a cutoff, and a reliable delivery window. Get those right and school lunch becomes a steady weekday revenue line that you can plan around, instead of a scramble.
@@ -71,7 +71,7 @@ Start with one school, one or two days a week, for a few weeks. Fix what breaks,
 
 Many programs start with a Google Form, a payment app and a spreadsheet. That works for a handful of orders, but it breaks down fast: payments don't match orders, cutoffs are hard to enforce, and someone spends every night counting and writing labels by hand.
 
-Lunch ordering software handles the repetitive parts: an online menu with a hard cutoff, card payments collected up front, a live order count, kitchen sheets and printed labels. [LunchPad](/) was built for exactly this, by a restaurant owner who runs a school lunch program. Plans start at $49 a month with no per-order fees, and you can [try it free for 14 days](/signup).
+Lunch ordering software handles the repetitive parts: an online menu with a hard cutoff, card payments collected up front, a live order count, kitchen sheets and printed labels. [LunchPad](/school-lunch-ordering-software) was built for exactly this, by a restaurant owner who runs a school lunch program. Plans start at $49 a month, and you can [try it free for 14 days](/signup).
 `,
   faq: [
     {
