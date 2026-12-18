@@ -14,7 +14,7 @@ vi.mock("@/lib/db", () => ({ prisma: {} }));
 import robots from "@/app/robots";
 import sitemap from "@/app/sitemap";
 
-const PRIVATE = ["/admin", "/account", "/api", "/history", "/weekly", "/mobile-login", "/checkout"];
+const PRIVATE = ["/admin", "/account", "/api", "/history", "/weekly", "/mobile-login", "/checkout", "/pay"];
 
 type Rule = { userAgent?: string; allow?: string | string[]; disallow?: string | string[] };
 const rule0 = (r: Awaited<ReturnType<typeof robots>>): Rule => {
@@ -86,17 +86,38 @@ describe("robots", () => {
     expect(r.sitemap).toBe("https://evil-lunchpad.us/sitemap.xml");
     expect(rule0(r).disallow).toEqual(PRIVATE);
   });
+
+  it("/pay is disallowed on both platform and tenant hosts, but /pay is not used to block public pages", async () => {
+    expect(rule0(await robots()).disallow).toContain("/pay");
+    m.host = "fss.lunchpad.us";
+    const d = rule0(await robots()).disallow as string[];
+    expect(d).toContain("/pay");
+    for (const p of ["/", "/menu", "/order", "/faq", "/contact", "/blog"]) expect(d).not.toContain(p);
+  });
+
+  it("platform never disallows the blog", async () => {
+    const d = rule0(await robots()).disallow as string[];
+    expect(d.some((p) => p === "/blog" || p.startsWith("/blog/"))).toBe(false);
+  });
 });
 
 describe("sitemap", () => {
-  const PLATFORM_URLS = ["/", "/signup", "/contact", "/privacy", "/terms"].map((p) => `https://lunchpad.us${p}`);
+  const PLATFORM_URLS = [
+    "/",
+    "/signup",
+    "/blog",
+    "/blog/start-a-school-lunch-program-as-a-restaurant",
+    "/contact",
+    "/privacy",
+    "/terms",
+  ].map((p) => `https://lunchpad.us${p}`);
 
   it("preview: empty", async () => {
     m.host = "foo.vercel.app";
     expect(await sitemap()).toEqual([]);
   });
 
-  it("platform: exactly the 5 public urls, never touches the DB", async () => {
+  it("platform: exactly the 7 public urls in order, never touches the DB", async () => {
     const s = await sitemap();
     expect(s.map((e) => e.url)).toEqual(PLATFORM_URLS);
     expect(m.getCurrentRestaurant).not.toHaveBeenCalled();
@@ -140,11 +161,39 @@ describe("sitemap", () => {
     await expect(sitemap()).rejects.toThrow("sync boom");
   });
 
-  it("entries only have `url`", async () => {
+  it("platform entries carry url + changeFrequency + priority; /blog and posts also lastModified", async () => {
     const s = await sitemap();
-    for (const e of s) expect(Object.keys(e)).toEqual(["url"]);
+    for (const e of s) {
+      const path = new URL(e.url).pathname;
+      const keys = Object.keys(e).sort();
+      if (path === "/blog" || path.startsWith("/blog/")) {
+        expect(keys).toEqual(["changeFrequency", "lastModified", "priority", "url"]);
+        expect(String(e.lastModified)).toMatch(/^\d{4}-\d{2}-\d{2}$/);
+      } else {
+        expect(keys).toEqual(["changeFrequency", "priority", "url"]);
+      }
+      expect(["always", "hourly", "daily", "weekly", "monthly", "yearly", "never"]).toContain(e.changeFrequency);
+      expect(typeof e.priority).toBe("number");
+      expect(e.priority).toBeGreaterThanOrEqual(0);
+      expect(e.priority).toBeLessThanOrEqual(1);
+    }
+    expect(s[0]).toMatchObject({ url: "https://lunchpad.us/", priority: 1 });
+  });
+
+  it("platform: no duplicate urls and every url is on the apex origin", async () => {
+    const urls = (await sitemap()).map((e) => e.url);
+    expect(new Set(urls).size).toBe(urls.length);
+    for (const u of urls) expect(new URL(u).origin).toBe("https://lunchpad.us");
+  });
+
+  it("tenant entries only have `url` and never include blog urls", async () => {
     m.host = "fss.lunchpad.us";
     m.getCurrentRestaurant.mockResolvedValue({ id: "r1" });
-    for (const e of await sitemap()) expect(Object.keys(e)).toEqual(["url"]);
+    const s = await sitemap();
+    expect(s.length).toBeGreaterThan(0);
+    for (const e of s) {
+      expect(Object.keys(e)).toEqual(["url"]);
+      expect(new URL(e.url).pathname.startsWith("/blog")).toBe(false);
+    }
   });
 });
