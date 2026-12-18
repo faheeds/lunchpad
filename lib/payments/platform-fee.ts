@@ -1,6 +1,11 @@
 import { env } from "@/lib/env";
 
 /**
+ * NO LONGER USED BY CHECKOUT. Payments are now direct charges on the
+ * restaurant's connected account with no application fee (see
+ * lib/payments/checkout.ts). Kept only so historical fee maths stays
+ * documented; safe to delete together with its tests.
+ *
  * LunchPad's application fee on a destination charge.
  *
  * On a destination charge the PLATFORM (F5H) is the merchant of record and

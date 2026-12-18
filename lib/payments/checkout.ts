@@ -1,7 +1,8 @@
 import Stripe from "stripe";
 import { stripe } from "@/lib/payments/stripe";
 import { env } from "@/lib/env";
-import { computePlatformFeeCents } from "@/lib/payments/platform-fee";
+import { prisma } from "@/lib/db";
+import { requestOptions } from "@/lib/payments/connected";
 import { formatCurrency } from "@/lib/utils";
 import { logException } from "@/lib/log";
 
@@ -98,20 +99,28 @@ async function createSession(args: SharedCheckoutArgs) {
   // Clamp the discount to the gross — Stripe rejects a coupon larger than
   // the subtotal at the API level, but we belt-and-suspenders here too.
   const safeDiscountCents = Math.min(discountCents, grossCents);
-  const netCents = grossCents - safeDiscountCents;
 
-  // Build the payment_intent_data only when the restaurant has connected their
-  // Stripe account — funds are then sent directly to the restaurant and
-  // LunchPad retains application_fee_amount as its platform cut. Platform
-  // fee is computed off the NET (post-discount) charge so the operator
-  // doesn't eat a fee on dollars they never received.
-  let paymentIntentData: Stripe.Checkout.SessionCreateParams["payment_intent_data"] | undefined;
-  if (args.stripeAccountId) {
-    const feeCents = Math.max(1, computePlatformFeeCents(netCents));
-    paymentIntentData = {
-      application_fee_amount: feeCents,
-      transfer_data: { destination: args.stripeAccountId },
-    };
+  // Direct charges: when the restaurant has connected Stripe, the whole
+  // Checkout Session is created ON its connected account (Stripe-Account
+  // header). The restaurant is the seller, its branding shows on Checkout,
+  // Stripe bills its processing fee to the restaurant, and LunchPad takes no
+  // application fee -- LunchPad's revenue is the monthly subscription only.
+  // Restaurants that never connected Stripe still check out on the
+  // platform account, exactly as before.
+  const connectedAccount = args.stripeAccountId || null;
+  const stripeOpts = requestOptions(connectedAccount);
+
+  // Sales tax: on a direct charge the restaurant is the seller of record, so
+  // Stripe Tax runs on its account and only if the restaurant opted in (it
+  // must have Stripe Tax set up there, or Stripe rejects the session).
+  // Platform-account checkouts keep automatic tax on, as before.
+  let automaticTax = true;
+  if (connectedAccount) {
+    const r = await prisma.restaurant.findUnique({
+      where: { stripeAccountId: connectedAccount },
+      select: { stripeTaxEnabled: true },
+    });
+    automaticTax = r?.stripeTaxEnabled === true;
   }
 
   // If there's a discount, mint a one-time Stripe coupon and attach it.
@@ -130,31 +139,23 @@ async function createSession(args: SharedCheckoutArgs) {
           duration: "once",
           max_redemptions: 1,
           name: args.discountLabel ?? "Discount",
-        }),
+        }, stripeOpts),
       "stripe_coupon_create_failed"
     );
     discountStripeArg = [{ coupon: coupon.id }];
   }
 
-  return callStripe(() => client.checkout.sessions.create({
+  const session = await callStripe(() => client.checkout.sessions.create({
     mode: "payment",
     customer_email: args.parentEmail,
     billing_address_collection: "required",
-    // Automatic tax is enabled for every order, including Connect
-    // (destination-charge) orders — LunchPad's platform Stripe account is
-    // the merchant of record for Stripe Tax purposes here, so tax is
-    // calculated the same way regardless of payout routing. (Previously
-    // this was disabled for Connect orders, which meant tax silently
-    // never applied for any restaurant that had completed Connect
-    // onboarding — effectively all of them.)
-    automatic_tax: { enabled: true },
+    automatic_tax: { enabled: automaticTax },
     success_url: args.successUrl,
     cancel_url: args.cancelUrl,
     metadata: {
       ...args.metadata,
       ...(safeDiscountCents > 0 ? { discountCents: String(safeDiscountCents) } : {}),
     },
-    ...(paymentIntentData ? { payment_intent_data: paymentIntentData } : {}),
     ...(discountStripeArg ? { discounts: discountStripeArg } : {}),
     // Stripe collapses the coupon line behind a small arrow on the order
     // summary, so a discount is easy to miss. Say it out loud next to the
@@ -187,7 +188,28 @@ async function createSession(args: SharedCheckoutArgs) {
         unit_amount: item.amountCents,
       },
     })),
-  }), "stripe_checkout_session_create_failed");
+  }, stripeOpts), "stripe_checkout_session_create_failed");
+
+  if (connectedAccount) await recordChargeAccount(args.metadata, connectedAccount);
+  return session;
+}
+
+/**
+ * Remember which connected account an order / weekly batch is charged on,
+ * so later refunds and lookups reach it even if the restaurant disconnects
+ * or switches Stripe accounts. Failure here must not block checkout: the
+ * lookups fall back to the restaurant's current account.
+ */
+async function recordChargeAccount(metadata: Record<string, string>, stripeAccountId: string) {
+  try {
+    if (metadata.orderId) {
+      await prisma.order.updateMany({ where: { id: metadata.orderId }, data: { stripeAccountId } });
+    } else if (metadata.batchId) {
+      await prisma.weeklyCheckoutBatch.updateMany({ where: { id: metadata.batchId }, data: { stripeAccountId } });
+    }
+  } catch (err) {
+    logException(err, "stripe_charge_account_record_failed");
+  }
 }
 
 export async function createStripeCheckoutSession(args: OrderCheckoutArgs) {
@@ -247,7 +269,7 @@ type OrderEditCheckoutArgs = {
 /**
  * Create a Stripe Checkout session for the delta amount of an order
  * increase-edit. Reuses the same Connect-aware session logic as the
- * original order checkout — same platform fee, same transfer routing.
+ * original order checkout — a direct charge on the same connected account.
  *
  * The session's metadata carries checkoutType="order_edit_increase" so
  * the webhook handler can distinguish it from a new-order session.

@@ -25,6 +25,7 @@ import {
   jsonErr,
 } from "@/lib/mobile-bearer";
 import { cancelAbandonedOrder, settlePendingOrder } from "@/lib/pending-orders";
+import { retrieveCheckoutSession } from "@/lib/payments/connected";
 
 export { corsOptions as OPTIONS };
 
@@ -67,7 +68,7 @@ export async function POST(
     }
 
     if (stripe && order.checkoutSessionId) {
-      const session = await stripe.checkout.sessions.retrieve(order.checkoutSessionId);
+      const session = await retrieveCheckoutSession(order.checkoutSessionId);
       if (session.payment_status !== "paid" && session.status === "open" && session.url) {
         return jsonOk({ action: "checkout", checkoutUrl: session.url });
       }

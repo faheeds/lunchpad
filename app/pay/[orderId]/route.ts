@@ -14,6 +14,7 @@ import { NextRequest, NextResponse } from "next/server";
 import { prisma } from "@/lib/db";
 import { stripe } from "@/lib/payments/stripe";
 import { logException } from "@/lib/log";
+import { retrieveCheckoutSession } from "@/lib/payments/connected";
 
 export const dynamic = "force-dynamic";
 
@@ -43,7 +44,7 @@ export async function GET(request: NextRequest, { params }: { params: Promise<{ 
       return NextResponse.redirect(new URL("/account", request.url));
     }
 
-    const session = await stripe.checkout.sessions.retrieve(sessionId);
+    const session = await retrieveCheckoutSession(sessionId);
     if (session.status === "open" && session.url) return NextResponse.redirect(session.url);
     return NextResponse.redirect(new URL("/account", request.url));
   } catch (err) {

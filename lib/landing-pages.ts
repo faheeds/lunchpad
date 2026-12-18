@@ -38,7 +38,7 @@ const SHARED_FEATURES: { title: string; body: string }[] = [
   },
   {
     title: "Payments up front through Stripe",
-    body: "Parents and customers pay by card when they order. Money goes to your own Stripe account.",
+    body: "Parents and customers pay by card when they order, on your own Stripe account. LunchPad takes no cut of the order.",
   },
   {
     title: "Kitchen sheets and printed labels",
@@ -58,12 +58,12 @@ export const SCHOOL_LUNCH_ORDERING_SOFTWARE: LandingPageContent = {
   path: "/school-lunch-ordering-software",
   seoTitle: "School Lunch Ordering Software for Restaurants | LunchPad",
   description:
-    "School lunch ordering software for restaurants and caterers: online menus, order cutoffs, Stripe payments and kitchen labels. Plans from $49/month.",
+    "School lunch ordering software for restaurants and caterers: online menus, order cutoffs, Stripe payments and labels. Flat monthly plans from $49.",
   targetKeyword: "school lunch ordering software",
   eyebrow: "School lunch ordering software",
   h1: "School lunch ordering software for restaurants and caterers",
   lede:
-    "LunchPad is school lunch ordering software for the restaurants and caterers who feed schools. Parents order and pay online before your cutoff, and your kitchen gets exact counts, packing lists and printed labels.",
+    "LunchPad is school lunch ordering software for the restaurants and caterers who feed schools. Parents order and pay online before your cutoff, and your kitchen gets exact counts, packing lists and printed labels, for a flat monthly fee.",
   sections: [
     {
       heading: "Built for the operator, not the cafeteria",
@@ -101,11 +101,11 @@ export const SCHOOL_LUNCH_ORDERING_SOFTWARE: LandingPageContent = {
     },
     {
       q: "How much does LunchPad cost?",
-      a: "Plans are $49, $99 or $199 a month depending on how many locations and orders you have, and every plan starts with a 14-day free trial. Card payments carry a processing fee on each paid order, taken before payout.",
+      a: "Plans are a flat $49, $99 or $199 a month depending on how many locations and orders you have, and every plan starts with a 14-day free trial. LunchPad takes no per-order fee; Stripe deducts its standard card processing fee from each payment.",
     },
     {
       q: "Do parents pay LunchPad or the restaurant?",
-      a: "Parents pay by card at checkout, and the money goes to the operator's own connected Stripe account, less the per-order processing fee.",
+      a: "Parents pay by card at checkout on the operator's own Stripe account, under the operator's business name. Stripe deducts its standard processing fee; LunchPad takes nothing from the order.",
     },
     {
       q: "Can I serve more than one school?",
@@ -186,7 +186,7 @@ export const HOT_LUNCH_PROGRAM_SOFTWARE: LandingPageContent = {
     },
     {
       q: "What does it cost?",
-      a: "Plans start at $49 a month with a 14-day free trial. Card payments carry a processing fee on each paid order, taken before payout.",
+      a: "Plans are a flat monthly fee starting at $49, with a 14-day free trial. LunchPad takes no per-order fee; Stripe deducts its standard card processing fee from each payment.",
     },
     {
       q: "What happens if a student is absent?",

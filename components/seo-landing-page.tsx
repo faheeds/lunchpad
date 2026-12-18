@@ -133,7 +133,7 @@ export function SeoLandingPage({ page, origin }: { page: LandingPageContent; ori
           <div className="mx-auto max-w-5xl">
             <h2 className="font-editorial text-3xl font-bold text-editorial-ink mb-2">Pricing</h2>
             <p className="text-editorial-ink-soft mb-6">
-              Flat monthly plans, each with a 14-day free trial.
+              Flat monthly plans, each with a 14-day free trial. No per-order fees from LunchPad.
             </p>
             <div className="grid gap-5 sm:grid-cols-3">
               {PRICING.map((plan) => (

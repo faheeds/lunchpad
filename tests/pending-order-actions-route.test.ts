@@ -7,6 +7,8 @@ const m = vi.hoisted(() => ({
   retrieve: vi.fn(),
   settle: vi.fn(),
   cancelAbandoned: vi.fn(),
+  orderFindFirst: vi.fn(),
+  batchFindFirst: vi.fn(),
 }));
 
 vi.mock("@/lib/mobile-bearer", () => ({
@@ -15,7 +17,14 @@ vi.mock("@/lib/mobile-bearer", () => ({
   jsonOk: (d: unknown) => Response.json(d, { status: 200 }),
   jsonErr: (msg: string, status = 400) => Response.json({ error: msg }, { status }),
 }));
-vi.mock("@/lib/db", () => ({ prisma: { order: { findUnique: m.findUnique, findMany: m.findMany } } }));
+// retrieveCheckoutSession (lib/payments/connected) resolves the restaurant's
+// connected account from the session id via order/weekly-batch lookups.
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    order: { findUnique: m.findUnique, findMany: m.findMany, findFirst: m.orderFindFirst },
+    weeklyCheckoutBatch: { findFirst: m.batchFindFirst },
+  },
+}));
 vi.mock("@/lib/payments/stripe", () => ({ stripe: { checkout: { sessions: { retrieve: m.retrieve } } } }));
 vi.mock("@/lib/pending-orders", () => ({
   settlePendingOrder: m.settle,
@@ -42,6 +51,8 @@ beforeEach(() => {
   m.auth.mockResolvedValue({ parentUserId: "p1", restaurantId: "r1" });
   m.findUnique.mockResolvedValue(order());
   m.findMany.mockResolvedValue([]);
+  m.orderFindFirst.mockResolvedValue({ stripeAccountId: null, restaurant: { stripeAccountId: null } });
+  m.batchFindFirst.mockResolvedValue(null);
 });
 
 describe("POST resume", () => {
@@ -50,6 +61,33 @@ describe("POST resume", () => {
     const res = await POST(req, ctx);
     expect(await res.json()).toEqual({ action: "checkout", checkoutUrl: "https://stripe/x" });
     expect(m.settle).not.toHaveBeenCalled();
+  });
+  it("direct charge: retrieves the session on the restaurant's connected account", async () => {
+    m.orderFindFirst.mockResolvedValue({ stripeAccountId: null, restaurant: { stripeAccountId: "acct_R1" } });
+    m.retrieve.mockResolvedValue({ status: "open", payment_status: "unpaid", url: "https://stripe/y" });
+    const res = await POST(req, ctx);
+    expect(await res.json()).toEqual({ action: "checkout", checkoutUrl: "https://stripe/y" });
+    expect(m.retrieve).toHaveBeenCalledTimes(1);
+    expect(m.retrieve.mock.calls[0][0]).toBe("cs_1");
+    expect(m.retrieve.mock.calls[0][2]).toEqual({ stripeAccount: "acct_R1" });
+    expect(m.orderFindFirst.mock.calls[0][0].where.OR).toEqual(
+      expect.arrayContaining([{ checkoutSessionId: "cs_1" }, { pendingEditCheckoutSession: "cs_1" }]),
+    );
+  });
+  it("recorded account on the order wins after the restaurant switched Stripe accounts", async () => {
+    m.orderFindFirst.mockResolvedValue({ stripeAccountId: "acct_OLD", restaurant: { stripeAccountId: "acct_NEW" } });
+    m.retrieve.mockResolvedValue({ status: "open", payment_status: "unpaid", url: "https://stripe/z" });
+    await POST(req, ctx);
+    expect(m.retrieve.mock.calls[0][2]).toEqual({ stripeAccount: "acct_OLD" });
+  });
+  it("adversarial: pre-switch session missing on the connected account falls back to the platform", async () => {
+    m.orderFindFirst.mockResolvedValue({ stripeAccountId: null, restaurant: { stripeAccountId: "acct_R1" } });
+    m.retrieve
+      .mockRejectedValueOnce(Object.assign(new Error("No such checkout.session"), { code: "resource_missing" }))
+      .mockResolvedValueOnce({ status: "open", payment_status: "unpaid", url: "https://stripe/old" });
+    expect(await (await POST(req, ctx)).json()).toEqual({ action: "checkout", checkoutUrl: "https://stripe/old" });
+    expect(m.retrieve).toHaveBeenCalledTimes(2);
+    expect(m.retrieve.mock.calls[1][2]).toBeUndefined();
   });
   it("settles an expired session and reports expired", async () => {
     m.retrieve.mockResolvedValue({ status: "expired", payment_status: "unpaid", url: null });

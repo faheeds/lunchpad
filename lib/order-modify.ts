@@ -17,6 +17,7 @@ import {
   type ModifyPlan,
   type ModifyRequest,
 } from "@/lib/order-modify-plan";
+import { retrieveCheckoutSession, expireCheckoutSession, retrievePaymentIntent } from "@/lib/payments/connected";
 
 export type { ModifyRequest, ModifyPlan } from "@/lib/order-modify-plan";
 
@@ -104,7 +105,7 @@ export async function refundAcrossIntents(args: {
   let need = args.amountCents;
   for (const pi of args.intents) {
     if (need <= 0) break;
-    const intent = await stripe.paymentIntents.retrieve(pi, { expand: ["latest_charge"] });
+    const intent = await retrievePaymentIntent(pi, { params: { expand: ["latest_charge"] } });
     const charge = intent.latest_charge as Stripe.Charge | null;
     const remaining = charge ? charge.amount_captured - charge.amount_refunded : 0;
     const take = Math.min(remaining, need);
@@ -586,7 +587,7 @@ export async function cancelPendingModification(args: {
   // Expire the Stripe session so a late payment can't land (best effort).
   if (stripe && primary.pendingEditCheckoutSession) {
     try {
-      await stripe.checkout.sessions.expire(primary.pendingEditCheckoutSession);
+      await expireCheckoutSession(primary.pendingEditCheckoutSession);
     } catch {
       /* already expired/completed */
     }
@@ -720,7 +721,7 @@ export async function getPendingModification(orderId: string, restaurantId: stri
   let url: string | null = null;
   if (stripe && owner.pendingEditCheckoutSession) {
     try {
-      url = (await stripe.checkout.sessions.retrieve(owner.pendingEditCheckoutSession)).url ?? null;
+      url = (await retrieveCheckoutSession(owner.pendingEditCheckoutSession)).url ?? null;
     } catch {
       url = null;
     }
