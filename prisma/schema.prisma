@@ -583,6 +583,8 @@ model WeeklyCheckoutBatch {
   status            WeeklyCheckoutStatus @default(PENDING)
   checkoutSessionId String?              @unique
   paymentIntentId   String?              @unique
+  /// Connected Stripe account the batch was charged on (see Order.stripeAccountId).
+  stripeAccountId   String?
   // Gross, pre-discount sum of item lineTotalCents. totalCents (below)
   // is what's actually charged — subtotalCents minus discountCents —
   // same subtotal/discount/total split the Order model already uses.
@@ -667,6 +669,11 @@ model Order {
   confirmationSentAt  DateTime?
   checkoutSessionId   String?      @unique
   paymentIntentId     String?      @unique
+  /// Connected Stripe account the order was charged on (direct charges).
+  /// Null for platform-account charges, including pre-switch destination
+  /// charges. Kept so refunds still work after the restaurant disconnects
+  /// or changes its Stripe account.
+  stripeAccountId     String?
   refundId            String?      @unique
   refundAmountCents   Int          @default(0)
   refundedByAdminId   String?

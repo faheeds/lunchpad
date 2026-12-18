@@ -145,7 +145,7 @@ async function createSession(args: SharedCheckoutArgs) {
     discountStripeArg = [{ coupon: coupon.id }];
   }
 
-  return callStripe(() => client.checkout.sessions.create({
+  const session = await callStripe(() => client.checkout.sessions.create({
     mode: "payment",
     customer_email: args.parentEmail,
     billing_address_collection: "required",
@@ -189,6 +189,27 @@ async function createSession(args: SharedCheckoutArgs) {
       },
     })),
   }, stripeOpts), "stripe_checkout_session_create_failed");
+
+  if (connectedAccount) await recordChargeAccount(args.metadata, connectedAccount);
+  return session;
+}
+
+/**
+ * Remember which connected account an order / weekly batch is charged on,
+ * so later refunds and lookups reach it even if the restaurant disconnects
+ * or switches Stripe accounts. Failure here must not block checkout: the
+ * lookups fall back to the restaurant's current account.
+ */
+async function recordChargeAccount(metadata: Record<string, string>, stripeAccountId: string) {
+  try {
+    if (metadata.orderId) {
+      await prisma.order.updateMany({ where: { id: metadata.orderId }, data: { stripeAccountId } });
+    } else if (metadata.batchId) {
+      await prisma.weeklyCheckoutBatch.updateMany({ where: { id: metadata.batchId }, data: { stripeAccountId } });
+    }
+  } catch (err) {
+    logException(err, "stripe_charge_account_record_failed");
+  }
 }
 
 export async function createStripeCheckoutSession(args: OrderCheckoutArgs) {

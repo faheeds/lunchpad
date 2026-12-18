@@ -56,8 +56,32 @@ export async function onOrderAccount<T>(
   }
 }
 
-/** The connected account of the restaurant that owns this PaymentIntent, if any. */
+/**
+ * Which connected account to try first for an order's Stripe objects: the
+ * account recorded on the order or weekly batch when it was charged, else
+ * the restaurant's current account (orders created before accounts were
+ * recorded). Null means the platform account.
+ */
+type OwnerRow = { stripeAccountId: string | null; restaurant: { stripeAccountId: string | null } };
+const ownerSelect = {
+  stripeAccountId: true,
+  restaurant: { select: { stripeAccountId: true } },
+} as const;
+
+function pickAccount(row: OwnerRow | null): string | null | undefined {
+  if (!row) return undefined;
+  return row.stripeAccountId ?? row.restaurant.stripeAccountId ?? null;
+}
+
+/** The connected account that holds this PaymentIntent, if any. */
 export async function stripeAccountForPaymentIntent(paymentIntentId: string): Promise<string | null> {
+  const batch = await prisma.weeklyCheckoutBatch.findFirst({
+    where: { paymentIntentId },
+    select: ownerSelect,
+  });
+  // A batch-recorded account wins: weekly-batch orders share the batch's charge.
+  if (batch?.stripeAccountId) return batch.stripeAccountId;
+
   const order = await prisma.order.findFirst({
     where: {
       OR: [
@@ -66,30 +90,27 @@ export async function stripeAccountForPaymentIntent(paymentIntentId: string): Pr
         { payment: { providerPaymentIntent: paymentIntentId } },
       ],
     },
-    select: { restaurant: { select: { stripeAccountId: true } } },
+    select: ownerSelect,
   });
-  if (order) return order.restaurant.stripeAccountId ?? null;
-
-  const batch = await prisma.weeklyCheckoutBatch.findFirst({
-    where: { paymentIntentId },
-    select: { restaurant: { select: { stripeAccountId: true } } },
-  });
-  return batch?.restaurant.stripeAccountId ?? null;
+  const fromOrder = pickAccount(order);
+  if (fromOrder !== undefined) return fromOrder;
+  return pickAccount(batch) ?? null;
 }
 
-/** The connected account of the restaurant that owns this Checkout Session, if any. */
+/** The connected account that holds this Checkout Session, if any. */
 export async function stripeAccountForCheckoutSession(sessionId: string): Promise<string | null> {
   const order = await prisma.order.findFirst({
     where: { OR: [{ checkoutSessionId: sessionId }, { pendingEditCheckoutSession: sessionId }] },
-    select: { restaurant: { select: { stripeAccountId: true } } },
+    select: ownerSelect,
   });
-  if (order) return order.restaurant.stripeAccountId ?? null;
+  const fromOrder = pickAccount(order);
+  if (fromOrder !== undefined) return fromOrder;
 
   const batch = await prisma.weeklyCheckoutBatch.findFirst({
     where: { checkoutSessionId: sessionId },
-    select: { restaurant: { select: { stripeAccountId: true } } },
+    select: ownerSelect,
   });
-  return batch?.restaurant.stripeAccountId ?? null;
+  return pickAccount(batch) ?? null;
 }
 
 function requireStripe(): Stripe {
