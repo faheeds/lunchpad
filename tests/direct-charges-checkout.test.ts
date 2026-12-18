@@ -14,6 +14,9 @@ const m = vi.hoisted(() => ({
   sessionsCreate: vi.fn(),
   couponsCreate: vi.fn(),
   restaurantFindUnique: vi.fn(),
+  orderUpdateMany: vi.fn(),
+  batchUpdateMany: vi.fn(),
+  logException: vi.fn(),
 }));
 
 vi.mock("@/lib/payments/stripe", () => ({
@@ -22,7 +25,14 @@ vi.mock("@/lib/payments/stripe", () => ({
     coupons: { create: m.couponsCreate },
   },
 }));
-vi.mock("@/lib/db", () => ({ prisma: { restaurant: { findUnique: m.restaurantFindUnique } } }));
+vi.mock("@/lib/db", () => ({
+  prisma: {
+    restaurant: { findUnique: m.restaurantFindUnique },
+    order: { updateMany: m.orderUpdateMany },
+    weeklyCheckoutBatch: { updateMany: m.batchUpdateMany },
+  },
+}));
+vi.mock("@/lib/log", () => ({ logException: m.logException, logWarn: vi.fn(), logInfo: vi.fn() }));
 
 import {
   createStripeCheckoutSession,
@@ -54,6 +64,8 @@ beforeEach(() => {
   m.sessionsCreate.mockResolvedValue({ id: "cs_test_1", url: "https://checkout.stripe.com/c/cs_test_1" });
   m.couponsCreate.mockResolvedValue({ id: "coupon_1" });
   m.restaurantFindUnique.mockResolvedValue({ stripeTaxEnabled: false });
+  m.orderUpdateMany.mockResolvedValue({ count: 1 });
+  m.batchUpdateMany.mockResolvedValue({ count: 1 });
 });
 
 describe("direct charge on a connected account", () => {
@@ -179,5 +191,72 @@ describe("platform account (restaurant never connected Stripe)", () => {
     m.restaurantFindUnique.mockResolvedValue({ stripeTaxEnabled: false });
     await createWeeklyStripeCheckoutSession({ batchId: "b2", parentEmail: "p@example.com", lineItems: BASE.lineItems });
     expect(params().automatic_tax).toEqual({ enabled: true });
+  });
+});
+
+describe("recordChargeAccount — the charged account is saved for later refunds", () => {
+  const EDIT = {
+    orderId: "order-7",
+    orderNumber: "SL-7",
+    parentEmail: "p@example.com",
+    deltaCents: 250,
+    newTotalCents: 1250,
+    newItemsJson: "[]",
+    expiresAt: Math.floor(Date.now() / 1000) + 3600,
+  };
+
+  it("order checkout records the account on the order (only), after the session is created", async () => {
+    await createStripeCheckoutSession({ ...BASE, stripeAccountId: ACCT });
+    expect(m.orderUpdateMany).toHaveBeenCalledTimes(1);
+    expect(m.orderUpdateMany).toHaveBeenCalledWith({ where: { id: "order-1" }, data: { stripeAccountId: ACCT } });
+    expect(m.batchUpdateMany).not.toHaveBeenCalled();
+    expect(m.sessionsCreate.mock.invocationCallOrder[0]).toBeLessThan(m.orderUpdateMany.mock.invocationCallOrder[0]);
+  });
+
+  it("order-edit checkout records on the order", async () => {
+    await createOrderEditCheckoutSession({ ...EDIT, stripeAccountId: ACCT });
+    expect(m.orderUpdateMany).toHaveBeenCalledWith({ where: { id: "order-7" }, data: { stripeAccountId: ACCT } });
+    expect(m.batchUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("weekly batch checkout records on the batch (only)", async () => {
+    await createWeeklyStripeCheckoutSession({ batchId: "b9", parentEmail: "p@example.com", lineItems: BASE.lineItems, stripeAccountId: ACCT });
+    expect(m.batchUpdateMany).toHaveBeenCalledWith({ where: { id: "b9" }, data: { stripeAccountId: ACCT } });
+    expect(m.orderUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("adversarial: platform checkouts (no / null / empty account) record nothing", async () => {
+    await createStripeCheckoutSession(BASE);
+    await createStripeCheckoutSession({ ...BASE, stripeAccountId: null });
+    await createStripeCheckoutSession({ ...BASE, stripeAccountId: "" as any });
+    await createWeeklyStripeCheckoutSession({ batchId: "b1", parentEmail: "p@example.com", lineItems: BASE.lineItems });
+    await createOrderEditCheckoutSession({ ...EDIT, stripeAccountId: null });
+    expect(m.orderUpdateMany).not.toHaveBeenCalled();
+    expect(m.batchUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("adversarial: a DB failure while recording does NOT fail checkout; it is logged", async () => {
+    const err = new Error("db write failed");
+    m.orderUpdateMany.mockRejectedValue(err);
+    const session = await createStripeCheckoutSession({ ...BASE, stripeAccountId: ACCT });
+    expect(session).toEqual({ id: "cs_test_1", url: "https://checkout.stripe.com/c/cs_test_1" });
+    expect(m.logException).toHaveBeenCalledWith(err, "stripe_charge_account_record_failed");
+
+    m.batchUpdateMany.mockRejectedValue(err);
+    await expect(
+      createWeeklyStripeCheckoutSession({ batchId: "b2", parentEmail: "p@example.com", lineItems: BASE.lineItems, stripeAccountId: ACCT }),
+    ).resolves.toMatchObject({ id: "cs_test_1" });
+  });
+
+  it("adversarial: Stripe session creation failure => nothing is recorded", async () => {
+    m.sessionsCreate.mockRejectedValue(new Error("stripe down"));
+    await expect(createStripeCheckoutSession({ ...BASE, stripeAccountId: ACCT })).rejects.toThrow();
+    expect(m.orderUpdateMany).not.toHaveBeenCalled();
+  });
+
+  it("adversarial: updateMany matching zero rows (unknown id) is not an error", async () => {
+    m.orderUpdateMany.mockResolvedValue({ count: 0 });
+    await expect(createStripeCheckoutSession({ ...BASE, orderId: "missing", stripeAccountId: ACCT })).resolves.toBeTruthy();
+    expect(m.logException).not.toHaveBeenCalled();
   });
 });

@@ -38,7 +38,12 @@ vi.mock("@/lib/log", () => ({ logWarn: m.logWarn, logInfo: vi.fn(), logException
 import { createRefund } from "@/lib/payments/refund-params";
 
 const missing = () => Object.assign(new Error("No such payment_intent"), { code: "resource_missing", statusCode: 404 });
-const ownedBy = (acct: string | null) => ({ restaurant: { stripeAccountId: acct } });
+// Owner row as selected by lib/payments/connected: the account recorded on the
+// order/batch at checkout (null for legacy rows) + the restaurant's current one.
+const ownedBy = (acct: string | null, recorded: string | null = null) => ({
+  stripeAccountId: recorded,
+  restaurant: { stripeAccountId: acct },
+});
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -134,6 +139,38 @@ describe("createRefund — direct charge on the restaurant's connected account",
     m.orderFindFirst.mockResolvedValue(ownedBy("acct_R1"));
     await createRefund({ payment_intent: "pi_d4", reverse_transfer: true });
     expect(m.create.mock.calls[0]).toEqual([{ payment_intent: "pi_d4", reverse_transfer: true }, { stripeAccount: "acct_R1" }]);
+  });
+});
+
+describe("createRefund — account recorded at checkout wins over the restaurant's current account", () => {
+  it("restaurant disconnected (current account null) => still refunds on the recorded account", async () => {
+    m.orderFindFirst.mockResolvedValue(ownedBy(null, "acct_OLD"));
+    await createRefund({ payment_intent: "pi_r1" }, { idempotencyKey: "k" });
+    expect(m.create).toHaveBeenCalledTimes(1);
+    expect(m.create.mock.calls[0]).toEqual([{ payment_intent: "pi_r1" }, { idempotencyKey: "k", stripeAccount: "acct_OLD" }]);
+    expect(m.retrieve).not.toHaveBeenCalled();
+  });
+
+  it("restaurant reconnected with a different account => refunds on the recorded (old) account", async () => {
+    m.orderFindFirst.mockResolvedValue(ownedBy("acct_NEW", "acct_OLD"));
+    await createRefund({ payment_intent: "pi_r2" });
+    expect(m.create.mock.calls[0][1]).toEqual({ stripeAccount: "acct_OLD" });
+  });
+
+  it("weekly batch: batch-recorded account wins for the shared PaymentIntent, order row not consulted", async () => {
+    m.batchFindFirst.mockResolvedValue(ownedBy("acct_NEW", "acct_BATCH"));
+    m.orderFindFirst.mockResolvedValue(ownedBy("acct_NEW", null));
+    await createRefund({ payment_intent: "pi_wb" });
+    expect(m.create.mock.calls[0][1]).toEqual({ stripeAccount: "acct_BATCH" });
+    expect(m.orderFindFirst).not.toHaveBeenCalled();
+  });
+
+  it("adversarial: legacy row (nothing recorded) after a disconnect => platform; a pre-switch destination charge still reverses its transfer", async () => {
+    m.orderFindFirst.mockResolvedValue(ownedBy(null, null));
+    m.retrieve.mockResolvedValue({ transfer_data: { destination: "acct_OLD" } });
+    await createRefund({ payment_intent: "pi_legacy" });
+    expect(m.create).toHaveBeenCalledTimes(1);
+    expect(m.create.mock.calls[0]).toEqual([{ payment_intent: "pi_legacy", reverse_transfer: true }, undefined]);
   });
 });
 

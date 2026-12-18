@@ -45,7 +45,12 @@ const missing = (where: "code" | "raw" = "code") =>
   where === "code"
     ? Object.assign(new Error("No such object"), { code: "resource_missing", statusCode: 404 })
     : Object.assign(new Error("No such object"), { raw: { code: "resource_missing" }, statusCode: 404 });
-const owned = (acct: string | null) => ({ restaurant: { stripeAccountId: acct } });
+/** Owner row: account recorded at checkout (null = legacy/platform) + restaurant's current account. */
+const owned = (acct: string | null, recorded: string | null = null) => ({
+  stripeAccountId: recorded,
+  restaurant: { stripeAccountId: acct },
+});
+const OWNER_SELECT = { stripeAccountId: true, restaurant: { select: { stripeAccountId: true } } };
 
 beforeEach(() => {
   vi.clearAllMocks();
@@ -138,7 +143,15 @@ describe("onOrderAccount", () => {
 });
 
 describe("stripeAccountForPaymentIntent", () => {
-  it("matches order.paymentIntentId / deltaPaymentIntentId / payment.providerPaymentIntent", async () => {
+  it("checks the weekly batch FIRST; a batch-recorded account wins and the order is not consulted", async () => {
+    m.batchFindFirst.mockResolvedValue(owned("acct_NOW", "acct_BATCH"));
+    m.orderFindFirst.mockResolvedValue(owned("acct_NOW", "acct_ORDER"));
+    await expect(stripeAccountForPaymentIntent("pi_wb")).resolves.toBe("acct_BATCH");
+    expect(m.batchFindFirst).toHaveBeenCalledWith({ where: { paymentIntentId: "pi_wb" }, select: OWNER_SELECT });
+    expect(m.orderFindFirst).not.toHaveBeenCalled();
+  });
+
+  it("then matches order.paymentIntentId / deltaPaymentIntentId / payment.providerPaymentIntent with the new select", async () => {
     m.orderFindFirst.mockResolvedValue(owned("acct_O"));
     await expect(stripeAccountForPaymentIntent("pi_1")).resolves.toBe("acct_O");
     const arg = m.orderFindFirst.mock.calls[0][0];
@@ -147,21 +160,41 @@ describe("stripeAccountForPaymentIntent", () => {
       { deltaPaymentIntentId: "pi_1" },
       { payment: { providerPaymentIntent: "pi_1" } },
     ]);
-    expect(arg.select).toEqual({ restaurant: { select: { stripeAccountId: true } } });
-    expect(m.batchFindFirst).not.toHaveBeenCalled();
+    expect(arg.select).toEqual(OWNER_SELECT);
   });
 
-  it("falls through to the weekly batch when no order matches", async () => {
-    m.batchFindFirst.mockResolvedValue(owned("acct_B"));
-    await expect(stripeAccountForPaymentIntent("pi_2")).resolves.toBe("acct_B");
-    expect(m.batchFindFirst.mock.calls[0][0].where).toEqual({ paymentIntentId: "pi_2" });
+  it("order-recorded account wins over the restaurant's current account: disconnect (null) and reconnect (different id)", async () => {
+    m.orderFindFirst.mockResolvedValue(owned(null, "acct_OLD"));
+    await expect(stripeAccountForPaymentIntent("pi_a")).resolves.toBe("acct_OLD");
+    m.orderFindFirst.mockResolvedValue(owned("acct_NEW", "acct_OLD"));
+    await expect(stripeAccountForPaymentIntent("pi_b")).resolves.toBe("acct_OLD");
   });
 
-  it("order found but restaurant unconnected => null (batch is NOT consulted)", async () => {
-    m.orderFindFirst.mockResolvedValue(owned(null));
-    m.batchFindFirst.mockResolvedValue(owned("acct_other"));
+  it("legacy order (nothing recorded) falls back to the restaurant's current account, then platform", async () => {
+    m.orderFindFirst.mockResolvedValue(owned("acct_NOW", null));
+    await expect(stripeAccountForPaymentIntent("pi_c")).resolves.toBe("acct_NOW");
+    m.orderFindFirst.mockResolvedValue(owned(null, null));
+    await expect(stripeAccountForPaymentIntent("pi_d")).resolves.toBeNull();
+  });
+
+  it("legacy batch (nothing recorded) with a matching order: the order decides", async () => {
+    m.batchFindFirst.mockResolvedValue(owned("acct_NOW", null));
+    m.orderFindFirst.mockResolvedValue(owned("acct_NOW", "acct_ORDER"));
+    await expect(stripeAccountForPaymentIntent("pi_e")).resolves.toBe("acct_ORDER");
+  });
+
+  it("legacy batch and no order: batch's restaurant account, then platform", async () => {
+    m.batchFindFirst.mockResolvedValue(owned("acct_B", null));
+    await expect(stripeAccountForPaymentIntent("pi_f")).resolves.toBe("acct_B");
+    m.batchFindFirst.mockResolvedValue(owned(null, null));
+    await expect(stripeAccountForPaymentIntent("pi_g")).resolves.toBeNull();
+  });
+
+  it("adversarial: order row exists with restaurant unconnected and nothing recorded => null, even if a legacy batch has an account", async () => {
+    // pickAccount(order) === null (not undefined) short-circuits the batch fallback.
+    m.batchFindFirst.mockResolvedValue(owned("acct_other", null));
+    m.orderFindFirst.mockResolvedValue(owned(null, null));
     await expect(stripeAccountForPaymentIntent("pi_3")).resolves.toBeNull();
-    expect(m.batchFindFirst).not.toHaveBeenCalled();
   });
 
   it("adversarial: unknown PaymentIntent => null (platform)", async () => {
@@ -170,25 +203,38 @@ describe("stripeAccountForPaymentIntent", () => {
 });
 
 describe("stripeAccountForCheckoutSession", () => {
-  it("matches order.checkoutSessionId / pendingEditCheckoutSession", async () => {
+  it("matches order.checkoutSessionId / pendingEditCheckoutSession with the new select; batch not consulted when an order matches", async () => {
     m.orderFindFirst.mockResolvedValue(owned("acct_O"));
     await expect(stripeAccountForCheckoutSession("cs_1")).resolves.toBe("acct_O");
-    expect(m.orderFindFirst.mock.calls[0][0].where.OR).toEqual([
-      { checkoutSessionId: "cs_1" },
-      { pendingEditCheckoutSession: "cs_1" },
-    ]);
+    expect(m.orderFindFirst.mock.calls[0][0]).toEqual({
+      where: { OR: [{ checkoutSessionId: "cs_1" }, { pendingEditCheckoutSession: "cs_1" }] },
+      select: OWNER_SELECT,
+    });
+    expect(m.batchFindFirst).not.toHaveBeenCalled();
   });
 
-  it("falls through to weeklyCheckoutBatch.checkoutSessionId", async () => {
-    m.batchFindFirst.mockResolvedValue(owned("acct_B"));
-    await expect(stripeAccountForCheckoutSession("cs_2")).resolves.toBe("acct_B");
-    expect(m.batchFindFirst.mock.calls[0][0].where).toEqual({ checkoutSessionId: "cs_2" });
+  it("order-recorded account wins after disconnect / reconnect", async () => {
+    m.orderFindFirst.mockResolvedValue(owned(null, "acct_OLD"));
+    await expect(stripeAccountForCheckoutSession("cs_a")).resolves.toBe("acct_OLD");
+    m.orderFindFirst.mockResolvedValue(owned("acct_NEW", "acct_OLD"));
+    await expect(stripeAccountForCheckoutSession("cs_b")).resolves.toBe("acct_OLD");
   });
 
-  it("adversarial: unknown session and batch with unconnected restaurant => null", async () => {
+  it("falls through to weeklyCheckoutBatch.checkoutSessionId; batch-recorded account wins over restaurant's current", async () => {
+    m.batchFindFirst.mockResolvedValue(owned("acct_NEW", "acct_BATCH"));
+    await expect(stripeAccountForCheckoutSession("cs_2")).resolves.toBe("acct_BATCH");
+    expect(m.batchFindFirst.mock.calls[0][0]).toEqual({ where: { checkoutSessionId: "cs_2" }, select: OWNER_SELECT });
+  });
+
+  it("legacy batch (nothing recorded) => restaurant's current account, then platform", async () => {
+    m.batchFindFirst.mockResolvedValue(owned("acct_B", null));
+    await expect(stripeAccountForCheckoutSession("cs_3")).resolves.toBe("acct_B");
+    m.batchFindFirst.mockResolvedValue(owned(null, null));
+    await expect(stripeAccountForCheckoutSession("cs_4")).resolves.toBeNull();
+  });
+
+  it("adversarial: unknown session => null", async () => {
     await expect(stripeAccountForCheckoutSession("cs_x")).resolves.toBeNull();
-    m.batchFindFirst.mockResolvedValue(owned(null));
-    await expect(stripeAccountForCheckoutSession("cs_y")).resolves.toBeNull();
   });
 });
 

@@ -51,7 +51,7 @@ beforeEach(() => {
   m.auth.mockResolvedValue({ parentUserId: "p1", restaurantId: "r1" });
   m.findUnique.mockResolvedValue(order());
   m.findMany.mockResolvedValue([]);
-  m.orderFindFirst.mockResolvedValue({ restaurant: { stripeAccountId: null } });
+  m.orderFindFirst.mockResolvedValue({ stripeAccountId: null, restaurant: { stripeAccountId: null } });
   m.batchFindFirst.mockResolvedValue(null);
 });
 
@@ -63,7 +63,7 @@ describe("POST resume", () => {
     expect(m.settle).not.toHaveBeenCalled();
   });
   it("direct charge: retrieves the session on the restaurant's connected account", async () => {
-    m.orderFindFirst.mockResolvedValue({ restaurant: { stripeAccountId: "acct_R1" } });
+    m.orderFindFirst.mockResolvedValue({ stripeAccountId: null, restaurant: { stripeAccountId: "acct_R1" } });
     m.retrieve.mockResolvedValue({ status: "open", payment_status: "unpaid", url: "https://stripe/y" });
     const res = await POST(req, ctx);
     expect(await res.json()).toEqual({ action: "checkout", checkoutUrl: "https://stripe/y" });
@@ -74,8 +74,14 @@ describe("POST resume", () => {
       expect.arrayContaining([{ checkoutSessionId: "cs_1" }, { pendingEditCheckoutSession: "cs_1" }]),
     );
   });
+  it("recorded account on the order wins after the restaurant switched Stripe accounts", async () => {
+    m.orderFindFirst.mockResolvedValue({ stripeAccountId: "acct_OLD", restaurant: { stripeAccountId: "acct_NEW" } });
+    m.retrieve.mockResolvedValue({ status: "open", payment_status: "unpaid", url: "https://stripe/z" });
+    await POST(req, ctx);
+    expect(m.retrieve.mock.calls[0][2]).toEqual({ stripeAccount: "acct_OLD" });
+  });
   it("adversarial: pre-switch session missing on the connected account falls back to the platform", async () => {
-    m.orderFindFirst.mockResolvedValue({ restaurant: { stripeAccountId: "acct_R1" } });
+    m.orderFindFirst.mockResolvedValue({ stripeAccountId: null, restaurant: { stripeAccountId: "acct_R1" } });
     m.retrieve
       .mockRejectedValueOnce(Object.assign(new Error("No such checkout.session"), { code: "resource_missing" }))
       .mockResolvedValueOnce({ status: "open", payment_status: "unpaid", url: "https://stripe/old" });

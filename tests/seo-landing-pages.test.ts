@@ -274,26 +274,17 @@ describe("blog post, signup metadata and llms.txt describe fees honestly", () =>
     for (const p of getAllPosts()) expect(blanketFreeClaims(p), p.slug).toEqual([]);
   });
 
-  const KNOWN_UNDISCLOSED_POSTS = new Set(["start-a-school-lunch-program-as-a-restaurant"]);
-
-  it("blog posts: any no-per-order-fee claim discloses Stripe's processing fee (except known findings)", () => {
-    for (const p of getAllPosts()) {
-      if (KNOWN_UNDISCLOSED_POSTS.has(p.slug)) continue;
-      expect(claimWithoutDisclosure(allStrings(p).join("\n")), p.slug).toBe(false);
-    }
+  // Was a QA finding on #392 (blog pricing line didn't mention Stripe's fee); fixed in bb9c8a5.
+  it("blog posts: any no-per-order-fee claim discloses Stripe's processing fee", () => {
+    for (const p of getAllPosts()) expect(claimWithoutDisclosure(allStrings(p).join("\n")), p.slug).toBe(false);
   });
 
-  // QA FINDING (#392): the blog post's pricing paragraph says "a flat monthly fee
-  // starting at $49 with no per-order fees from LunchPad" but nowhere says that
-  // Stripe's card processing fee still applies (only a generic "payment fees" in
-  // an FAQ). Expected: the pricing sentence (or the post) says Stripe deducts its
-  // processing fee, as the landing-page FAQs and llms.txt do. Marked it.fails so
-  // the suite stays green; it will turn red once the copy is fixed — then drop
-  // the slug from KNOWN_UNDISCLOSED_POSTS and delete this test.
-  it.fails("FINDING: start-a-school-lunch-program-as-a-restaurant discloses Stripe's fee alongside its no-per-order-fee claim", () => {
+  it("start-a-school-lunch-program-as-a-restaurant: the pricing sentence itself discloses Stripe's fee", () => {
     const post = getAllPosts().find((p) => p.slug === "start-a-school-lunch-program-as-a-restaurant")!;
     expect(post).toBeDefined();
-    expect(claimWithoutDisclosure(allStrings(post).join("\n"))).toBe(false);
+    const sentence = allStrings(post).join("\n").split(/\n/).find((l) => PER_ORDER_FEE_CLAIM.test(l));
+    expect(sentence).toBeDefined();
+    expect(sentence!).toMatch(/stripe[^)]*processing fee/i);
   });
 
   it("blog post page CTA source makes no blanket free/no-fees claim", () => {
