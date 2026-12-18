@@ -105,11 +105,8 @@ describe("lib/landing-pages content", () => {
     expect(SCHOOL_LUNCH_ORDERING_SOFTWARE.description.length).toBeLessThanOrEqual(155);
   });
 
-  // QA FINDING (open): HOT_LUNCH_PROGRAM_SOFTWARE.description is 157 chars, over
-  // the 155-char limit documented on LandingPageContent.description. Recorded as
-  // an expected failure so the suite stays green; once dev trims the copy this
-  // `it.fails` will itself fail — then change it back to a plain `it`.
-  it.fails(`${HOT_LUNCH_PROGRAM_SOFTWARE.path}: description <= 155 chars (known violation, 157)`, () => {
+  // Was a QA finding on #391 (157 chars); fixed in d151db3.
+  it(`${HOT_LUNCH_PROGRAM_SOFTWARE.path}: description <= 155 chars`, () => {
     expect(HOT_LUNCH_PROGRAM_SOFTWARE.description.length).toBeLessThanOrEqual(155);
   });
 
