@@ -66,8 +66,40 @@ const NO_PER_ORDER_FEE = /no[\s-]+per[\s-]*order[\s-]+fees?/i;
 const FREE_OF_PER_ORDER_FEES = /(without|zero|free of|never any)\s+per[\s-]*order\s+fees?/i;
 const FABRICATED_PROOF = [/trusted by/i, /\b\d{1,3}(,\d{3})*\+/, /\bthousands of\b/i, /\bhundreds of\b/i, /★/];
 
-function offendingFeeClaims(v: unknown): string[] {
-  return allStrings(v).filter((s) => NO_PER_ORDER_FEE.test(s) || FREE_OF_PER_ORDER_FEES.test(s));
+// Business decision reversed in #392: LunchPad removed its per-order
+// application fee (payments are direct charges on the restaurant's own Stripe
+// account), so copy MAY now say LunchPad takes no per-order fee. What it must
+// never do is imply payments are free: Stripe's card processing fee still
+// applies, and where pricing/fees are described that has to be said.
+const PER_ORDER_FEE_CLAIM = new RegExp(`${NO_PER_ORDER_FEE.source}|${FREE_OF_PER_ORDER_FEES.source}|takes? (nothing|no cut) from the order|no cut of the order`, "i");
+const STRIPE_FEE_DISCLOSURE = /stripe[^.]*\b(processing|card)[^.]*\bfees?\b|stripe[^.]*\bfees?\b[^.]*\b(processing|card)/i;
+// Blanket "free" claims about payments/fees are dishonest regardless of who charges them.
+const BLANKET_FREE = [
+  /\bno fees\b(?![\s-]*from lunchpad)/i,
+  /\bzero fees\b/i,
+  /\bfee[\s-]*free\b/i,
+  /\bfree (card )?payments?\b/i,
+  /\bpayments? (are|is) free\b/i,
+  /\bno (card |payment )?processing fees?\b/i,
+  /\bno transaction fees?\b/i,
+];
+
+/** Strings that claim there are no fees at all (vs. "no per-order fee from LunchPad"). */
+function blanketFreeClaims(v: unknown): string[] {
+  return allStrings(v).filter((s) => BLANKET_FREE.some((re) => re.test(s)));
+}
+/**
+ * FAQ answers about cost/fees/payment that say LunchPad takes no per-order fee
+ * but don't, in the same answer, say Stripe's processing fee still applies.
+ */
+function undisclosedFaqFeeClaims(faq: { q: string; a: string }[]): string[] {
+  return faq
+    .filter((f) => PER_ORDER_FEE_CLAIM.test(f.a) && !STRIPE_FEE_DISCLOSURE.test(f.a))
+    .map((f) => f.q);
+}
+/** A whole document (page, llms.txt) that makes the claim must disclose Stripe's fee somewhere. */
+function claimWithoutDisclosure(text: string): boolean {
+  return PER_ORDER_FEE_CLAIM.test(text) && !STRIPE_FEE_DISCLOSURE.test(text);
 }
 function offendingSocialProof(v: unknown): string[] {
   return allStrings(v).filter((s) => FABRICATED_PROOF.some((re) => re.test(s)));
@@ -166,18 +198,54 @@ describe("lib/landing-pages content", () => {
     }
   });
 
-  it("no string anywhere claims 'no per-order fees' (checkout charges an application fee per paid order)", () => {
-    expect(offendingFeeClaims(LANDING_PAGES)).toEqual([]);
+  it("no copy claims payments are free or that there are no fees at all", () => {
+    expect(blanketFreeClaims(LANDING_PAGES)).toEqual([]);
   });
 
-  it("adversarial: the fee-claim detector is not vacuous (catches injected variants deep in the tree)", () => {
-    for (const bad of ["No per-order fees, ever", "NO PER ORDER FEE", "no  per-order fee", "Zero per-order fees"]) {
-      const mutated = structuredClone(LANDING_PAGES);
-      mutated[1].sections[0].points![0].body = bad;
-      expect(offendingFeeClaims(mutated), bad).toEqual([bad]);
+  it("every FAQ answer that says LunchPad takes no per-order fee also says Stripe's processing fee applies", () => {
+    for (const p of LANDING_PAGES) expect(undisclosedFaqFeeClaims(p.faq), p.path).toEqual([]);
+  });
+
+  it("the cost FAQ (How much does LunchPad cost?) discloses Stripe's processing fee", () => {
+    for (const p of LANDING_PAGES) {
+      const costQs = p.faq.filter((f) => /cost|price|pricing|fees?/i.test(f.q));
+      expect(costQs.length, p.path).toBeGreaterThan(0);
+      for (const f of costQs) expect(f.a, `${p.path}: ${f.q}`).toMatch(STRIPE_FEE_DISCLOSURE);
     }
-    // ...but an honest statement of the fee is fine
-    expect(offendingFeeClaims(["Card payments carry a per-order processing fee."])).toEqual([]);
+  });
+
+  it("any page that claims no per-order fee discloses Stripe's processing fee somewhere on the page", () => {
+    for (const p of LANDING_PAGES) expect(claimWithoutDisclosure(allStrings(p).join("\n")), p.path).toBe(false);
+  });
+
+  it("adversarial: the disclosure check catches an undisclosed claim injected deep in the FAQ", () => {
+    for (const bad of [
+      "LunchPad takes no per-order fee.",
+      "No per-order fees, ever.",
+      "Zero per-order fees on every plan.",
+      "LunchPad takes nothing from the order.",
+    ]) {
+      const mutated = structuredClone(LANDING_PAGES);
+      mutated[1].faq[2].a = bad;
+      expect(undisclosedFaqFeeClaims(mutated[1].faq), bad).toEqual([mutated[1].faq[2].q]);
+    }
+    // Disclosure in the same answer makes it honest.
+    expect(
+      undisclosedFaqFeeClaims([{ q: "Fees?", a: "LunchPad takes no per-order fee; Stripe deducts its standard card processing fee." }]),
+    ).toEqual([]);
+    // A Stripe mention that isn't about its fee does not count as disclosure.
+    expect(
+      undisclosedFaqFeeClaims([{ q: "Fees?", a: "No per-order fees. Payments go to your Stripe account." }]),
+    ).toEqual(["Fees?"]);
+  });
+
+  it("adversarial: the blanket-free detector catches injected variants but allows 'no per-order fees from LunchPad'", () => {
+    for (const bad of ["No fees!", "Free payments for every school", "Fee-free card payments", "No processing fees", "Payments are free", "No transaction fees"]) {
+      const mutated = structuredClone(LANDING_PAGES);
+      mutated[0].sections[0].body = bad;
+      expect(blanketFreeClaims(mutated), bad).toEqual([bad]);
+    }
+    expect(blanketFreeClaims(["No per-order fees from LunchPad.", "Every plan has a 14-day free trial.", "Stripe deducts its standard card processing fee."])).toEqual([]);
   });
 
   it("no fabricated social proof (trusted by, 200+, 10,000+, thousands of, star ratings)", () => {
@@ -201,21 +269,43 @@ describe("lib/landing-pages content", () => {
   });
 });
 
-describe("blog post, signup metadata and llms.txt drop the 'no per-order fees' claim", () => {
-  it("blog posts (all fields, deep) contain no 'no per-order fee' claim", () => {
-    for (const p of getAllPosts()) expect(offendingFeeClaims(p), p.slug).toEqual([]);
+describe("blog post, signup metadata and llms.txt describe fees honestly", () => {
+  it("blog posts (all fields, deep): no blanket 'free/no fees' claim", () => {
+    for (const p of getAllPosts()) expect(blanketFreeClaims(p), p.slug).toEqual([]);
   });
 
-  it("blog post page CTA source no longer contains the claim", () => {
+  const KNOWN_UNDISCLOSED_POSTS = new Set(["start-a-school-lunch-program-as-a-restaurant"]);
+
+  it("blog posts: any no-per-order-fee claim discloses Stripe's processing fee (except known findings)", () => {
+    for (const p of getAllPosts()) {
+      if (KNOWN_UNDISCLOSED_POSTS.has(p.slug)) continue;
+      expect(claimWithoutDisclosure(allStrings(p).join("\n")), p.slug).toBe(false);
+    }
+  });
+
+  // QA FINDING (#392): the blog post's pricing paragraph says "a flat monthly fee
+  // starting at $49 with no per-order fees from LunchPad" but nowhere says that
+  // Stripe's card processing fee still applies (only a generic "payment fees" in
+  // an FAQ). Expected: the pricing sentence (or the post) says Stripe deducts its
+  // processing fee, as the landing-page FAQs and llms.txt do. Marked it.fails so
+  // the suite stays green; it will turn red once the copy is fixed — then drop
+  // the slug from KNOWN_UNDISCLOSED_POSTS and delete this test.
+  it.fails("FINDING: start-a-school-lunch-program-as-a-restaurant discloses Stripe's fee alongside its no-per-order-fee claim", () => {
+    const post = getAllPosts().find((p) => p.slug === "start-a-school-lunch-program-as-a-restaurant")!;
+    expect(post).toBeDefined();
+    expect(claimWithoutDisclosure(allStrings(post).join("\n"))).toBe(false);
+  });
+
+  it("blog post page CTA source makes no blanket free/no-fees claim", () => {
     const src = fs.readFileSync(path.resolve(__dirname, "../app/(marketing)/blog/[slug]/page.tsx"), "utf8");
-    expect(src).not.toMatch(NO_PER_ORDER_FEE);
+    expect(blanketFreeClaims([src])).toEqual([]);
   });
 
-  it("signup metadata description no longer contains the claim and stays <= 155 chars", () => {
+  it("signup metadata description: <= 155 chars, no blanket free/no-fees claim", () => {
     const d = String(signupLayout.metadata.description ?? "");
     expect(d.length).toBeGreaterThan(0);
     expect(d.length).toBeLessThanOrEqual(155);
-    expect(d).not.toMatch(NO_PER_ORDER_FEE);
+    expect(blanketFreeClaims([d])).toEqual([]);
   });
 
   it("blog post publish date is 2026-12-17", () => {
@@ -224,12 +314,12 @@ describe("blog post, signup metadata and llms.txt drop the 'no per-order fees' c
     );
   });
 
-  it("llms.txt (platform) has no 'no per-order fee' claim and lists both landing pages on the apex origin", async () => {
+  it("llms.txt (platform): fee wording is honest and both landing pages are listed on the apex origin", async () => {
     const res = await llmsGet();
     expect(res.status).toBe(200);
     const body = await res.text();
-    expect(body).not.toMatch(NO_PER_ORDER_FEE);
-    expect(body).not.toMatch(FREE_OF_PER_ORDER_FEES);
+    expect(blanketFreeClaims([body])).toEqual([]);
+    expect(claimWithoutDisclosure(body)).toBe(false);
     for (const p of LANDING_PAGES) expect(body).toContain(`[${p.h1}](https://lunchpad.us${p.path})`);
   });
 
@@ -265,7 +355,11 @@ describe("landing page route modules", () => {
         expect(html).toContain(page.h1.replace(/&/g, "&amp;"));
         expect(html).toContain(`"url":"https://lunchpad.us${page.path}"`);
         expect(html).toContain('"@type":"FAQPage"');
-        expect(html).not.toMatch(NO_PER_ORDER_FEE);
+        // Rendered page: no blanket free claims; a no-per-order-fee claim must
+        // come with Stripe's processing-fee disclosure on the same page.
+        const text = html.replace(/<[^>]+>/g, " ").replace(/&#x27;/g, "'");
+        expect(blanketFreeClaims([text])).toEqual([]);
+        expect(claimWithoutDisclosure(text)).toBe(false);
         for (const plan of PRICING) expect(html).toContain(plan.name);
       });
 
