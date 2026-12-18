@@ -25,7 +25,7 @@ export async function GET() {
 
   const body = `# LunchPad
 
-> LunchPad is lunch ordering software for restaurants, caterers and food-service operators who run school and office lunch programs. Operators publish a menu, set ordering cutoffs per delivery date, take card payments through Stripe (paid to the operator's own Stripe account), and get kitchen sheets and printed labels. Built by a restaurant owner who runs a school hot lunch program.
+> LunchPad is lunch ordering software for restaurants, caterers and food-service operators who run school and office lunch programs. Operators publish a menu, set ordering cutoffs per delivery date, take card payments on the operator's own Stripe account, and get kitchen sheets and printed labels. Built by a restaurant owner who runs a school hot lunch program.
 
 Who it is for: restaurants and caterers serving private and charter schools, PTA/PTO hot lunch programs, daycares and preschools, summer camps, offices and corporate catering.
 
@@ -41,7 +41,7 @@ Key features:
 
 ## Pricing
 
-Monthly plans with a 14-day free trial (card payments carry a per-order processing fee):
+Flat monthly plans with a 14-day free trial. LunchPad takes no per-order fee; payments are made on the operator's own Stripe account and Stripe deducts its standard processing fee:
 ${plans}
 
 ## Links

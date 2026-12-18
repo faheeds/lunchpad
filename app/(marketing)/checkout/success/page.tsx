@@ -13,6 +13,7 @@ import { AppNav } from "@/components/app-nav";
 import { OrderSelfService } from "@/components/order/order-self-service";
 import { signOrderCancelToken } from "@/lib/order-tokens";
 import { getLabels } from "@/lib/location-labels";
+import { retrieveCheckoutSession } from "@/lib/payments/connected";
 
 export const dynamic = "force-dynamic";
 
@@ -53,7 +54,7 @@ export default async function CheckoutSuccessPage({
   // Mark paid if webhook hasn't fired yet (fallback reconciliation)
   if (order && order.status !== OrderStatus.PAID && params.session_id && stripe) {
     try {
-      const session = await stripe.checkout.sessions.retrieve(params.session_id);
+      const session = await retrieveCheckoutSession(params.session_id);
       if (session.payment_status === "paid") {
         const marked = await markOrderPaidByCheckoutSession(
           session.id,
@@ -80,7 +81,7 @@ export default async function CheckoutSuccessPage({
 
   if (batch && batch.status !== "PAID" && params.session_id && stripe) {
     try {
-      const session = await stripe.checkout.sessions.retrieve(params.session_id);
+      const session = await retrieveCheckoutSession(params.session_id);
       if (session.payment_status === "paid") {
         const result = await markWeeklyBatchPaidByCheckoutSession(
           session.id,

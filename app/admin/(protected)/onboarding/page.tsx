@@ -722,7 +722,7 @@ export default async function OnboardingPage({
                 <p className="text-[10px] font-bold uppercase tracking-[0.12em] text-editorial-ink-faint">Step 2 of 5 · Connect Stripe</p>
                 <h2 className="text-[18px] font-editorial font-[500] text-editorial-ink mt-1">Connect Stripe so customers can pay you</h2>
                 <p className="text-[12px] text-editorial-ink-soft mt-1">
-                  Customer payments go directly to your Stripe account. LunchPad takes a small platform fee automatically.
+                  Customer payments go directly to your Stripe account. LunchPad takes no per-order fee; Stripe deducts its standard card processing fee.
                 </p>
               </div>
 

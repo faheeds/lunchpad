@@ -22,6 +22,7 @@ import { sendRefundEmail } from "@/lib/email/service";
 import { RefundModalClient } from "@/components/admin/refund-modal-client";
 import { SwapItemClient, type SwapPayload } from "@/components/admin/swap-item-client";
 import { ModifyOrderClient, ModifyWeekClient, type ModifyPayload, type WeekPayload } from "@/components/admin/modify-order-client";
+import { retrieveCheckoutSession } from "@/lib/payments/connected";
 
 export const dynamic = "force-dynamic";
 
@@ -394,7 +395,7 @@ export default async function AdminOrderDetailPage({
     stripe
   ) {
     try {
-      const sess = await stripe.checkout.sessions.retrieve(order.checkoutSessionId);
+      const sess = await retrieveCheckoutSession(order.checkoutSessionId);
       if (sess.status === "open" && sess.payment_status !== "paid" && sess.url) openPayLink = shortPayLink;
     } catch {
       openPayLink = null;

@@ -192,7 +192,9 @@ export async function POST(request: Request) {
               try {
                 await createRefund(
                   { payment_intent: paymentIntentId },
-                  { idempotencyKey: `edit-orphan-${session.id}` }
+                  // Direct charges arrive as Connect events: the money sits on
+                  // the restaurant's account (event.account), so refund there.
+                  { idempotencyKey: `edit-orphan-${session.id}`, stripeAccountId: event.account ?? null }
                 );
                 orphanRefunded = true;
               } catch (e) {
@@ -224,7 +226,9 @@ export async function POST(request: Request) {
               try {
                 await createRefund(
                   { payment_intent: paymentIntentId },
-                  { idempotencyKey: `edit-orphan-${session.id}` }
+                  // Direct charges arrive as Connect events: the money sits on
+                  // the restaurant's account (event.account), so refund there.
+                  { idempotencyKey: `edit-orphan-${session.id}`, stripeAccountId: event.account ?? null }
                 );
                 orphanRefunded = true;
               } catch (e) {
