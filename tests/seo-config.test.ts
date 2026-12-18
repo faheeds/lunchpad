@@ -25,7 +25,7 @@ describe("next.config.mjs headers()", async () => {
   const cfg = mod.default as { headers: () => Promise<{ source: string; headers: { key: string; value: string }[] }[]> };
   const entries = await cfg.headers();
 
-  it("has 7 entries with the exact private sources", () => {
+  it("has 8 entries with the exact private sources", () => {
     expect(entries.map((e) => e.source).sort()).toEqual(
       [
         "/admin/:path*",
@@ -34,10 +34,11 @@ describe("next.config.mjs headers()", async () => {
         "/weekly",
         "/mobile-login",
         "/checkout/:path*",
+        "/pay/:path*",
         "/api/:path*",
       ].sort(),
     );
-    expect(entries).toHaveLength(7);
+    expect(entries).toHaveLength(8);
   });
 
   it("each entry sets exactly X-Robots-Tag: noindex, nofollow", () => {
