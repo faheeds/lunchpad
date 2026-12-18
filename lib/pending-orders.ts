@@ -5,6 +5,7 @@ import { logInfo, logWarn, logException } from "@/lib/log";
 import { markOrderPaidByCheckoutSession } from "@/lib/orders";
 import { sendOrderConfirmationEmail, sendAbandonedCheckoutEmail } from "@/lib/email/service";
 import { sendPushForOrder } from "@/lib/push/service";
+import { retrieveCheckoutSession, expireCheckoutSession } from "@/lib/payments/connected";
 
 /**
  * How long a parent-facing Stripe Checkout session stays open. Stripe's
@@ -142,7 +143,7 @@ export async function settlePendingOrder(
   if (!stripe) return "unknown";
 
   try {
-    let session = await stripe.checkout.sessions.retrieve(order.checkoutSessionId);
+    let session = await retrieveCheckoutSession(order.checkoutSessionId);
 
     if (session.payment_status === "paid") {
       await healPaid(session.id, session.payment_intent, session.amount_total ?? null);
@@ -152,11 +153,11 @@ export async function settlePendingOrder(
     if (session.status === "open") {
       if (!opts.expireOpen) return "still_open";
       try {
-        await stripe.checkout.sessions.expire(session.id);
+        await expireCheckoutSession(session.id);
       } catch {
         // The customer may have just paid; re-read before deciding.
       }
-      session = await stripe.checkout.sessions.retrieve(order.checkoutSessionId);
+      session = await retrieveCheckoutSession(order.checkoutSessionId);
       if (session.payment_status === "paid") {
         await healPaid(session.id, session.payment_intent, session.amount_total ?? null);
         return "paid";

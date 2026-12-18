@@ -118,6 +118,11 @@ model Restaurant {
   // Stripe Connect
   stripeAccountId          String?        @unique
   stripeOnboardingComplete Boolean        @default(false)
+  /// Direct charges make the restaurant the seller of record for sales tax.
+  /// When true, checkout runs Stripe Tax on the restaurant's connected
+  /// account (which must have Stripe Tax set up); when false, no tax is
+  /// calculated and menu prices are charged as-is.
+  stripeTaxEnabled         Boolean        @default(false)
 
   // Subscription
   plan                     RestaurantPlan     @default(FREE)

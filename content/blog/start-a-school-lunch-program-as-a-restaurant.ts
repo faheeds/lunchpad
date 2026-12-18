@@ -71,7 +71,7 @@ Start with one school, one or two days a week, for a few weeks. Fix what breaks,
 
 Many programs start with a Google Form, a payment app and a spreadsheet. That works for a handful of orders, but it breaks down fast: payments don't match orders, cutoffs are hard to enforce, and someone spends every night counting and writing labels by hand.
 
-Lunch ordering software handles the repetitive parts: an online menu with a hard cutoff, card payments collected up front, a live order count, kitchen sheets and printed labels. [LunchPad](/school-lunch-ordering-software) was built for exactly this, by a restaurant owner who runs a school lunch program. Plans start at $49 a month, and you can [try it free for 14 days](/signup).
+Lunch ordering software handles the repetitive parts: an online menu with a hard cutoff, card payments collected up front, a live order count, kitchen sheets and printed labels. [LunchPad](/school-lunch-ordering-software) was built for exactly this, by a restaurant owner who runs a school lunch program. Plans are a flat monthly fee starting at $49 with no per-order fees from LunchPad, and you can [try it free for 14 days](/signup).
 `,
   faq: [
     {

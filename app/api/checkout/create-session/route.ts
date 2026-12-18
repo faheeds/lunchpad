@@ -98,7 +98,7 @@ export async function POST(request: Request) {
     }
 
     // Look up the restaurant's Stripe Connect account so payments are routed
-    // directly to the restaurant (LunchPad retains a platform fee).
+    // directly to the restaurant as a direct charge on its own account.
     const restaurantStripe = await prisma.restaurant.findUnique({
       where: { id: provisionalOrder.restaurantId },
       select: { stripeAccountId: true, stripeOnboardingComplete: true },

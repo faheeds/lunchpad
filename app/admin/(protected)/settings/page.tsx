@@ -6,6 +6,7 @@ import { requireRestaurant } from "@/lib/restaurant";
 import { requireAdminRole } from "@/lib/admin-auth";
 import { auth } from "@/lib/auth";
 import { env } from "@/lib/env";
+import { stripe } from "@/lib/payments/stripe";
 import { ThemePicker } from "@/components/admin/theme-picker";
 import { CopyUrlButton } from "@/components/admin/copy-url-button";
 import { ImageUpload } from "@/components/admin/image-upload";
@@ -158,6 +159,42 @@ async function updateKitchenSheetSettings(formData: FormData) {
   }
   if (errorMsg) redirect(`/admin/settings?tab=notifications&error=${encodeURIComponent(errorMsg)}`);
   redirect("/admin/settings?tab=notifications&saved=1");
+}
+
+async function setStripeTax(formData: FormData) {
+  "use server";
+  let errorMsg: string | null = null;
+  try {
+    const restaurant = await requireRestaurant();
+    await requireAdminRole("OWNER");
+    const enable = formData.get("enabled") === "1";
+
+    if (enable) {
+      if (!restaurant.stripeAccountId || !restaurant.stripeOnboardingComplete) {
+        throw new Error("Connect and finish your Stripe account before turning on sales tax.");
+      }
+      if (!stripe) throw new Error("Stripe is not configured.");
+      // Payments are direct charges on the restaurant's own account, so Stripe
+      // Tax must be set up there (head office address and tax registrations).
+      // Turning tax on without it would make every checkout fail.
+      const settings = await stripe.tax.settings.retrieve({ stripeAccount: restaurant.stripeAccountId });
+      if (settings.status !== "active") {
+        throw new Error(
+          "Stripe Tax isn't set up on your Stripe account yet. Contact LunchPad support and we'll help you add your tax registrations first.",
+        );
+      }
+    }
+
+    await prisma.restaurant.update({
+      where: { id: restaurant.id },
+      data: { stripeTaxEnabled: enable },
+    });
+  } catch (e: unknown) {
+    errorMsg = e instanceof Error ? e.message : "Something went wrong";
+  }
+  if (errorMsg) redirect(`/admin/settings?tab=payments&error=${encodeURIComponent(errorMsg)}`);
+  revalidatePath("/admin/settings");
+  redirect("/admin/settings?tab=payments&saved=1");
 }
 
 async function disconnectStripeAccount() {
@@ -750,8 +787,9 @@ export default async function AdminSettingsPage({
             <div className="bg-editorial-paper-2 rounded-lg border border-editorial-line px-3 py-3 space-y-1.5">
               <p className="text-[11px] font-semibold text-editorial-ink-soft">How payouts work</p>
               {[
-                "Customers pay at checkout — money goes directly to your Stripe account",
-                `LunchPad retains a platform fee of ${env.PLATFORM_FEE_PERCENT}% + $${(env.PLATFORM_FEE_FIXED_CENTS / 100).toFixed(2)} per payment automatically`,
+                "Customers pay at checkout on your own Stripe account, under your business name",
+                "LunchPad takes no per-order fee. Stripe deducts its standard card processing fee from each payment",
+                "Refunds come out of your Stripe balance",
                 "Stripe deposits funds to your bank on a rolling 2-day schedule",
               ].map((line) => (
                 <div key={line} className="flex items-start gap-2">
@@ -760,6 +798,38 @@ export default async function AdminSettingsPage({
                 </div>
               ))}
             </div>
+
+            {restaurant.stripeOnboardingComplete && restaurant.stripeAccountId && (
+              <div className="rounded-lg border border-editorial-line px-3 py-3 space-y-2">
+                <div className="flex items-center justify-between gap-3">
+                  <p className="text-[12px] font-semibold text-editorial-ink">Sales tax (Stripe Tax)</p>
+                  <span
+                    className={`text-[10px] font-bold px-2 py-0.5 rounded-full whitespace-nowrap ${
+                      restaurant.stripeTaxEnabled
+                        ? "text-editorial-green bg-editorial-sage"
+                        : "text-editorial-ink-soft bg-editorial-paper-2"
+                    }`}
+                  >
+                    {restaurant.stripeTaxEnabled ? "On" : "Off"}
+                  </span>
+                </div>
+                <p className="text-[11px] text-editorial-ink-soft">
+                  You are the seller on every order, so sales tax is yours to collect and file.
+                  {restaurant.stripeTaxEnabled
+                    ? " Stripe calculates tax at checkout and adds it to the customer's total. Stripe bills its tax fee to your account."
+                    : " Tax is not added at checkout, so your menu prices are charged as they are. Turn this on once Stripe Tax is set up on your Stripe account."}
+                </p>
+                <form action={setStripeTax}>
+                  <input type="hidden" name="enabled" value={restaurant.stripeTaxEnabled ? "0" : "1"} />
+                  <button
+                    type="submit"
+                    className="w-full py-2 rounded-full text-[12px] font-semibold border border-editorial-line text-editorial-ink hover:border-editorial-green transition"
+                  >
+                    {restaurant.stripeTaxEnabled ? "Stop adding sales tax at checkout" : "Add sales tax at checkout"}
+                  </button>
+                </form>
+              </div>
+            )}
 
             <a
               href="/api/stripe/connect/authorize"
