@@ -123,7 +123,7 @@ export const HOT_LUNCH_PROGRAM_SOFTWARE: LandingPageContent = {
   path: "/hot-lunch-program-software",
   seoTitle: "Hot Lunch Program Software: Online Ordering | LunchPad",
   description:
-    "Run your school hot lunch program online: parents order and pay before the cutoff, and the kitchen gets counts and labels. No paper forms. Free 14-day trial.",
+    "Run your school hot lunch program online: parents order and pay before the cutoff, and the kitchen gets counts and labels. No paper forms. Try it free.",
   targetKeyword: "hot lunch program software",
   eyebrow: "Hot lunch program software",
   h1: "Hot lunch program software that replaces paper forms",
